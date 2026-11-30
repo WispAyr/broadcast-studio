@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Travel Bulletin Script</title>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* v5 studio screen (10 Oct 2026): the live Ayrshire travel picture as read-aloud sentences. Every fact comes through
+     Crosspoint (bs-vars xp:travel.*, xp:weather.warnings.*; per-source liveness from xp:feed.*). Phrasing is a fixed
+     template per field (no AI, no guessing). Order: roads, rail, ferries, bus, weather warnings. A stale source is
+     dimmed and marked; a source with no data says so. */
+  .bg.deep .band { opacity: .5; }
+  .hd { position: absolute; left: 40px; right: 40px; top: 30px; height: 110px; display: flex; align-items: center; gap: 30px; }
+  .hd img { height: 52px; } .hd .vr { width: 4px; height: 76px; background: var(--accent); transform: skewX(-15deg); }
+  .hd h1 { margin: 0; font: italic 700 60px/1 var(--display); white-space: nowrap; }
+  .hd .sub { font: 700 22px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: var(--ink-2); margin-top: 8px; }
+  .asof { margin-left: auto; font: 700 44px/1 var(--body); color: var(--ink-2); white-space: nowrap; }
+  .asof b { color: #fff; font-variant-numeric: tabular-nums; }
+  .ck { background: var(--navy-glass); border-top: 5px solid var(--accent); padding: 10px 22px 12px; min-width: 270px; }
+  .ck .lbl { display: flex; justify-content: space-between; gap: 18px; }
+  .ck .tm { margin-top: 6px; font: 700 60px/1 var(--body); font-variant-numeric: tabular-nums; }
+  .ck .tm small { font-size: 36px; color: var(--accent); margin-left: 4px; }
+  .ck .src { margin: 0; padding: 3px 10px 5px; font-size: 15px; }
+  .fresh { position: absolute; left: 40px; right: 40px; top: 156px; height: 52px; display: flex; gap: 14px; }
+  .fr { flex: 1; display: flex; align-items: center; gap: 12px; background: var(--navy-glass); padding: 0 16px; font: 700 21px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+  .fr i { width: 14px; height: 14px; border-radius: 50%; background: #5d5a7a; flex: none; }
+  .fr.live i { background: #3ccf7a; } .fr.stale i { background: var(--amber); } .fr.stale { color: var(--amber); }
+  .fr .w { margin-left: auto; color: var(--ink-3); letter-spacing: .08em; }
+  .script { position: absolute; left: 40px; right: 40px; top: 226px; height: 700px; background: var(--navy-glass); border-top: 6px solid var(--accent);
+    padding: 26px 44px; overflow: hidden; }
+  .sec { display: flex; gap: 28px; margin-bottom: .55em; }
+  .sec .h { flex: none; width: 190px; font: 800 .5em/1.9 var(--body); letter-spacing: .22em; text-transform: uppercase; color: var(--accent); padding-top: .12em; }
+  .sec .b { flex: 1; min-width: 0; }
+  .sec p { margin: 0 0 .32em; font: 600 1em/1.22 var(--body); }
+  .sec.stale { opacity: .45; } .sec.stale .h::after { content: ' · stale'; color: var(--amber); }
+  .sec.nodata p { color: var(--ink-3); font-style: italic; }
+  .sec.close p { color: var(--ink-2); }
+  .allok { font: italic 700 96px/1.15 var(--display); margin-top: 150px; text-align: center; }
+  .allok small { display: block; font: 600 40px/1.3 var(--body); font-style: normal; color: var(--ink-2); margin-top: 26px; }
+  .air { position: absolute; left: 40px; width: 1840px; top: 946px; height: 96px; background: var(--navy-glass); border-top: 5px solid var(--red);
+    display: flex; align-items: center; gap: 26px; padding: 0 24px; overflow: hidden; }
+  .air .show { flex: 1; min-width: 0; font: italic 700 42px/1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .air .show .light { font: 300 34px/1 var(--body); font-style: normal; color: var(--ink-2); }
+  .air .lst { font: 700 26px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+  /* v7 hosted: right of the host's LED dial column */
+  .hosted .fresh, .hosted .script { left: 740px; }
+  .hosted .fresh { gap: 10px; } .hosted .fr { padding: 0 12px; gap: 9px; font-size: 18px; letter-spacing: .08em; } .hosted .fr .w { letter-spacing: .02em; }
+  .hosted .script { padding: 24px 34px; } .hosted .sec { gap: 22px; } .hosted .sec .h { width: 150px; }
+  .hosted .allok { font-size: 76px; margin-top: 130px; } .hosted .allok small { font-size: 36px; }
+  .hosted .sample { left: 1310px; }
+  .sample { position: absolute; left: 50%; transform: translateX(-50%); top: 214px; background: #FAA61A; color: #151435; font: 800 22px/1 var(--body); letter-spacing: .2em; padding: 6px 14px; display: none; z-index: 3; }
+  body.is-sample .sample { display: block; }
+</style></head>
+<body>
+<div class="bg deep a fade"><div class="band b1"></div><div class="band b4"></div><div class="band b2"></div><div class="band b3"></div><div class="grain"></div></div>
+<div class="hd a wipe" style="--d:.2s">
+  <img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio"><span class="vr"></span>
+  <div><h1>Travel bulletin</h1><div class="sub">Ayrshire &middot; read-aloud script &middot; through Crosspoint</div></div>
+  <div class="asof">as of <b id="asof">--:--</b></div>
+  <div class="ck"><div class="lbl"><span>Studio time</span><span class="src"><b></b><span>Local</span></span></div><div class="tm"><span id="l">--:--</span><small id="ls">--</small></div></div>
+</div>
+<div class="fresh a wipe" style="--d:.3s" id="fresh"></div>
+<div class="sample">SAMPLE DATA</div>
+<div class="script a wipe" style="--d:.4s" id="script"></div>
+<div class="air a wipe" style="--d:.6s"><span class="tag pg red live"><span class="dot"></span>On air</span><div class="show" id="show">Now Ayrshire Radio</div><span class="lst">DAB &middot; NAR App &middot; <span style="text-transform:none">nowayrshireradio.co.uk</span></span></div>
+<script src="js/nar.js"></script>
+<script>
+  var el = NAR.el, esc = NAR.esc;
+  function s(id) { var x = NAR.xpv[id]; var v = x && x.liveness === 'live' ? x.value : ''; v = v == null ? '' : String(v).trim(); return /^(no data|unknown)$/i.test(v) ? '' : v; }
+  function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+  function low(t) { return /^[A-Z](?![A-Z0-9])/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
+  function stop(t) { t = t.replace(/\s+/g, ' ').trim(); return /[.!?…]$/.test(t) ? t : t + '.'; }
+  function to(n) { return n.replace(/\s+-\s+/g, ' to '); }
+  // Not Ayrshire: Traffic Scotland items the roads mapper lets through around the M8 / Renfrewshire (see report gap)
+  var NOT_AYR = /\b(M8|M74|M73|J2[5-9]|Paisley|Renfrew|Glasgow|Erskine|Linwood|Johnstone|Barrhead|East Kilbride|Hamilton|B764)\b/i;
+  var SOURCES = [
+    { k: 'roads', name: 'Roads', feed: 'xp:feed.roads' }, { k: 'rail', name: 'Rail', feed: 'xp:feed.rail' },
+    { k: 'ferries', name: 'Ferries', feed: 'xp:feed.ferries' }, { k: 'bus', name: 'Buses', feed: 'xp:feed.bus' },
+    { k: 'warnings', name: 'Weather', feed: 'xp:feed.warnings' }];
+  var LINES = {
+    roads: function () {
+      var out = [], closed = [s('xp:travel.roads.closed1'), s('xp:travel.roads.closed2')].filter(Boolean);
+      for (var i = 1; i <= 4; i++) {
+        var t = s('xp:travel.roads.item' + i); if (!t || NOT_AYR.test(t)) continue;
+        var m = t.match(/^([AMB]\d+[A-Z]?)\s*:\s*([^(]+?)\s*(?:\((.+)\))?$/);   // "A77: Roadworks (Monkton)"
+        if (!m) { out.push(stop(t)); continue; }
+        var what = low(m[2].trim()), at = (m[3] || '').trim();
+        if (closed.indexOf(m[1]) >= 0 && !/clos/i.test(what)) what += ', road closed';
+        out.push(stop(m[1] + (at ? ' at ' + at : '') + ': ' + what));
+      }
+      return out;
+    },
+    rail: function () {
+      var out = [];
+      for (var i = 1; i <= 3; i++) {
+        var t = s('xp:travel.rail.canc' + i + '.time'), f = s('xp:travel.rail.canc' + i + '.from'), d = s('xp:travel.rail.canc' + i + '.dest'), r = s('xp:travel.rail.canc' + i + '.reason');
+        if (f && d) out.push(stop('The ' + (t ? t + ' ' : '') + f + ' to ' + d + ' is cancelled' + (r ? ', due to ' + low(r).replace(/^due to /i, '') : '')));
+      }
+      for (i = 1; i <= 3; i++) {
+        t = s('xp:travel.rail.delay' + i + '.time'); f = s('xp:travel.rail.delay' + i + '.from'); d = s('xp:travel.rail.delay' + i + '.dest');
+        var late = parseInt(s('xp:travel.rail.delay' + i + '.late'), 10); r = s('xp:travel.rail.delay' + i + '.reason');
+        if (f && d) out.push(stop('The ' + (t ? t + ' ' : '') + f + ' to ' + d + (late > 0 ? ' is running about ' + late + ' minute' + (late === 1 ? '' : 's') + ' late' : ' is delayed') + (r ? ', due to ' + low(r).replace(/^due to /i, '') : '')));
+      }
+      var msg = s('xp:travel.rail.message1'); if (msg) out.push(stop(msg));
+      return out;
+    },
+    ferries: function () {
+      var out = [], PH = { 'cancelled': 'all sailings cancelled', 'disrupted': 'sailings disrupted', 'be aware': 'be aware, sailings may be disrupted', 'amended': 'amended timetable', 'suspended': 'service suspended' };
+      for (var i = 1; i <= 6; i++) {
+        var n = s('xp:travel.ferries.route' + i + '.name'), st = s('xp:travel.ferries.route' + i + '.status');
+        if (!n || !st || /^normal$/i.test(st)) continue;
+        out.push(stop(to(n) + ': ' + (PH[st.toLowerCase()] || st.toLowerCase())));
+      }
+      return out;
+    },
+    bus: function () {
+      if (s('xp:travel.bus.state') !== 'delays') return [];
+      var r = [1, 2, 3, 4].map(function (i) { return s('xp:travel.bus.late' + i); }).filter(Boolean);
+      return r.length ? [stop('Buses are running late on ' + (r.length === 1 ? 'route ' + r[0] : 'routes ' + r.slice(0, -1).join(', ') + ' and ' + r[r.length - 1]))] : [];
+    },
+    warnings: function () {
+      return [s('xp:weather.warnings.w1.title'), s('xp:weather.warnings.w2.title')].filter(Boolean).map(function (t) { return stop('Met Office: ' + t); });
+    }
+  };
+  function feed(src) { var x = NAR.xpv[src.feed]; return x ? x : null; }
+  function render() {
+    var fr = '', html = '', any = false, gaps = 0, allLive = true;
+    SOURCES.forEach(function (src) {
+      var f = feed(src), st = !f ? 'none' : f.liveness === 'live' ? 'live' : 'stale';
+      if (st !== 'live') allLive = false;
+      fr += '<div class="fr ' + st + '"><i></i>' + src.name + '<span class="w">' + (st === 'live' ? 'live' : st === 'stale' ? 'stale' : 'no data') + (f ? ' · ' + NAR.hhmm(f.at) : '') + '</span></div>';
+      var lines = st === 'live' ? LINES[src.k]() : [];
+      if (st !== 'live') { gaps++; html += '<div class="sec ' + (st === 'stale' ? 'stale nodata' : 'nodata') + '"><div class="h">' + src.name + '</div><div class="b"><p>' + (st === 'stale' ? 'Feed stale — check before reading.' : 'No ' + src.name.toLowerCase() + ' data reaching the studio.') + '</p></div></div>'; return; }
+      if (!lines.length) return;
+      any = true;
+      html += '<div class="sec"><div class="h">' + src.name + '</div><div class="b">' + lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div></div>';
+    });
+    if (!any && allLive) html = '<div class="allok">All Ayrshire travel running normally.<small>No incidents on Ayrshire roads, rail, ferries or buses, and no Met Office warnings.</small></div>';
+    else if (any) html += '<div class="sec close"><div class="h"></div><div class="b"><p>' + (gaps ? 'Everything else we can see is running normally.' : 'Everything else is running normally.') + '</p></div></div>';
+    el('fresh').innerHTML = fr;
+    var sc = el('script'); if (sc._h !== html) { sc._h = html; sc.innerHTML = html; }
+    // fit: largest presenter type that fits (64 → 34 px)
+    var fs = 64; sc.style.fontSize = fs + 'px';
+    while (sc.scrollHeight > sc.clientHeight + 1 && fs > 34) { fs -= 2; sc.style.fontSize = fs + 'px'; }
+  }
+  NAR.onSecond(function (t, w) { el('l').textContent = NAR.pad(w.h) + ':' + NAR.pad(w.mi); el('ls').textContent = NAR.pad(w.s); el('asof').textContent = NAR.pad(w.h) + ':' + NAR.pad(w.mi); if (w.s % 5 === 0) render(); });
+  var pend = 0; NAR.onXp(function (id) { if (/^xp:(travel|weather|feed)\./.test(id) && !pend) pend = setTimeout(function () { pend = 0; render(); }, 200); });
+  var last = '';
+  NAR.nowplaying(function (np) {
+    var oa = np && np.onAir, sh = NAR.show(oa && oa.title), k = sh.name + '|' + sh.host; if (k === last) return; last = k;
+    el('show').innerHTML = oa ? esc(sh.name) + (sh.host ? ' <span class="light">with ' + esc(sh.host) + '</span>' : '') : 'Now Ayrshire Radio <span class="light">Made in Ayrshire… for Ayrshire</span>';
+  });
+  if (NAR.q.get('sample')) document.body.classList.add('is-sample');
+  render();
+</script>
+</body></html>

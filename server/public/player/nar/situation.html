@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Ayrshire Travel &amp; Weather Wall</title>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* Ayrshire travel & weather wall (v3; replaces the Crosspoint situation wall). Every fact on it comes through
+     Crosspoint: the tile bodies are empty frames, and Broadcast Studio draws the bound xp:* values into them from the
+     layout's top layer (48x48 grid, 40 x 22.5 px cells). The page itself fetches nothing except BS now-playing (for
+     the on-air strip and the show palette) and BS time (clock). Frames on the grid: tiles at rows 9-23 and 25-39,
+     cols 1-16, 17-32 and 33-47; on-air strip at rows 41-46. */
+  .bg.deep .band { opacity: .7; }
+  .hd { position: absolute; left: 40px; right: 40px; top: 34px; height: 150px; display: flex; align-items: center; gap: 34px; }
+  .hd img { height: 64px; }
+  .hd .vr { width: 4px; height: 92px; background: var(--accent); transform: skewX(-15deg); }
+  .hd h1 { margin: 0; font: italic 700 80px/1 var(--display); letter-spacing: .01em; white-space: nowrap; }
+  .hd .sub { font: 700 24px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: var(--ink-2); margin-top: 10px; }
+  .clocks { margin-left: auto; display: flex; gap: 20px; align-items: stretch; }
+  .ck { background: var(--navy-glass); border-top: 5px solid var(--aqua); padding: 14px 26px 16px; min-width: 300px; }
+  .ck.uk { border-top-color: var(--accent); }
+  .ck .lbl { display: flex; justify-content: space-between; gap: 20px; }
+  .ck .tm { margin-top: 8px; font: 700 78px/1 var(--body); font-variant-numeric: tabular-nums; }
+  .ck .tm small { font-size: 46px; color: var(--aqua); margin-left: 4px; }
+  .ck.uk .tm small { color: var(--accent); }
+  .ck .src { margin: 0; padding: 3px 10px 5px; font-size: 15px; }
+  .tile { position: absolute; background: var(--navy-glass); border-top: 5px solid var(--accent); }
+  .tile .th { display: flex; align-items: center; gap: 16px; padding: 18px 22px 0; }
+  .tile .tag { font-size: 25px; }
+  .tile .via { margin-left: auto; font: 700 18px/1 var(--body); letter-spacing: .2em; color: var(--ink-3); text-transform: uppercase; }
+  .tile::after { content: ''; position: absolute; right: 0; bottom: 0; width: 120px; height: 10px; background: var(--accent); opacity: .5;
+    clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); }
+  .tile .unit { position: absolute; font: 700 22px/1 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--ink-2); }
+  .tile .rule { position: absolute; width: 3px; background: rgba(255,255,255,.14); transform: skewX(-15deg); }
+  /* 2 x 2 item tiles: cols 1-24 | 25-47, rows 9-23 | 25-39. Each tile = headline (always says what's normal) + item rows
+     (empty rows stay empty). Red rows = cancellations, amber = delays: the colour is the module slot's, fed by Crosspoint
+     arrays (cancelled[], delayed[], late_routes[]), so severity is never guessed here. */
+  .ta { left: 40px; width: 920px; } .tb { left: 1000px; width: 880px; border-top-color: var(--aqua); }
+  .r1 { top: 202.5px; height: 315px; } .r2 { top: 562.5px; height: 315px; }
+  .rows i { position: absolute; left: 22px; right: 22px; height: 1px; background: rgba(255,255,255,.08); }
+  .key { margin-left: 18px; display: flex; gap: 16px; font: 700 17px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+  .key b { display: inline-block; width: 12px; height: 12px; margin-right: 6px; transform: skewX(-15deg); vertical-align: -1px; }
+  .sub2 { position: absolute; left: 22px; font: 700 18px/1 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--aqua); }
+  /* v7 hosted: right of the host's LED dial column. 2 x 2 tiles at x 740-1320 | 1340-1880; the xp values follow
+     (N.xpMap: positions scaled within their tile, type x 0.94). */
+  .hosted .ta { left: 740px; width: 580px; } .hosted .tb { left: 1340px; width: 540px; }
+  .hosted .tile .via { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; letter-spacing: .14em; }
+  .hosted .tile .tag { font-size: 23px; } .hosted .key { margin-left: 4px; gap: 10px; font-size: 15px; }
+  .hosted .hd h1 { font-size: 76px; }
+  .air { position: absolute; left: 40px; width: 1840px; top: 922.5px; height: 112.5px; background: var(--navy-glass); border-top: 5px solid var(--red);
+    display: flex; align-items: center; gap: 26px; padding: 0 24px; overflow: hidden; }
+  .air .show { flex: 1; min-width: 0; font: italic 700 46px/1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .air .show .light { font: 300 38px/1 var(--body); font-style: normal; color: var(--ink-2); }
+  .air .lst { font: 700 26px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+</style></head>
+<body>
+<div class="bg deep a fade"><div class="band b1"></div><div class="band b4"></div><div class="band b2"></div><div class="band b3"></div><div class="grain"></div></div>
+<div class="hd a wipe" style="--d:.2s">
+  <img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio"><span class="vr"></span>
+  <div><h1>Travel &amp; Weather</h1><div class="sub">Ayrshire &middot; live through Crosspoint</div></div>
+  <div class="clocks">
+    <div class="ck"><div class="lbl"><span>UTC</span><span class="src"><b></b><span>Local</span></span></div><div class="tm"><span id="u">--:--</span><small id="us">--</small></div></div>
+    <div class="ck uk"><div class="lbl"><span>UK local</span><span id="zone"></span></div><div class="tm"><span id="l">--:--</span><small id="ls">--</small></div></div>
+  </div>
+</div>
+<!-- Native xp:* modules on the layout's top layer (see build_v3b.py for the exact grid slots) -->
+<div class="tile ta r1 a wipe" style="--d:.35s"><div class="th"><span class="tag pg">Roads</span><span class="via">Traffic Scotland &middot; A77 A78 A76 A70 A71 A736 A737 A719 M77</span></div>
+  <div class="rows"><i style="top:112.5px"></i><i style="top:157.5px"></i><i style="top:202.5px"></i><i style="top:247.5px"></i></div></div>
+<div class="tile tb r1 a wipe" style="--d:.42s"><div class="th"><span class="tag pg aqua">Ferries</span><span class="via">CalMac &middot; route status</span></div>
+  <div class="rows"><i style="top:112.5px"></i><i style="top:157.5px"></i><i style="top:202.5px"></i><i style="top:247.5px"></i></div></div>
+<div class="tile ta r2 a wipe" style="--d:.49s"><div class="th"><span class="tag pg">Rail</span><span class="key"><span><b style="background:var(--red)"></b>Cancelled</span><span><b style="background:var(--amber)"></b>Delayed</span></span><span class="via">ScotRail &middot; Darwin</span></div>
+  <div class="rows"><i style="top:112.5px"></i><i style="top:180px"></i><i style="top:247.5px"></i></div></div>
+<div class="tile tb r2 a wipe" style="--d:.56s"><div class="th"><span class="tag pg aqua">Weather &middot; bus &middot; power</span><span class="via">Met Office &middot; bustimes.org &middot; SSEN/SPEN</span></div>
+  <span class="sub2" style="top:70px">Met Office warnings</span><span class="sub2" style="top:182px">Buses <span style="color:var(--ink-3);letter-spacing:.12em;margin-left:14px">late routes</span></span><span class="sub2" style="top:250px">Power</span></div>
+<div class="air a wipe" style="--d:.8s"><span class="tag pg red live"><span class="dot"></span>On air</span><div class="show" id="show">Now Ayrshire Radio</div><span class="lst">DAB &middot; NAR App &middot; <span style="text-transform:none">nowayrshireradio.co.uk</span></span></div>
+<script src="js/nar.js"></script>
+<script>
+  if (NAR.hosted) NAR.xpMap = function (r) {
+    if (r.y < 200) return { x: 740 + (r.x - 40) * 1140 / 1840, w: r.w * 1140 / 1840 };          // storm band row, full width
+    if (r.x < 980) { var a = 580 / 920; return { x: 740 + (r.x - 40) * a, w: r.w * a, f: .94 }; } // roads / rail tiles
+    var b = 540 / 880; return { x: 1340 + (r.x - 1000) * b, w: r.w * b, f: .94 };                // ferries / weather-bus-power
+  };
+  var el = NAR.el, esc = NAR.esc;
+  NAR.onSecond(function (t, w) {
+    var d = new Date(t);
+    el('u').textContent = NAR.pad(d.getUTCHours()) + ':' + NAR.pad(d.getUTCMinutes()); el('us').textContent = NAR.pad(d.getUTCSeconds());
+    el('l').textContent = NAR.pad(w.h) + ':' + NAR.pad(w.mi); el('ls').textContent = NAR.pad(w.s);
+    var offH = Math.round(((w.h - d.getUTCHours() + 24) % 24)); el('zone').textContent = offH ? 'BST' : 'GMT';
+  });
+  var last = '';
+  NAR.nowplaying(function (np) {
+    var oa = np && np.onAir, s = NAR.show(oa && oa.title), k = s.name + '|' + s.host;
+    if (k === last) return; last = k;
+    el('show').innerHTML = oa ? esc(s.name) + (s.host ? ' <span class="light">with ' + esc(s.host) + '</span>' : '') : 'Now Ayrshire Radio <span class="light">Made in Ayrshire… for Ayrshire</span>';
+  });
+</script>
+</body></html>

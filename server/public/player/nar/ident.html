@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Ident Loop</title>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* Idle / between-shows wall: the station ident full-bleed, graded at the foot, with a rotating slanted
+     information card (now playing / on air / how to listen) and a clock. The ident carries the logo, so the
+     page adds none. ?video= overrides the loop; if the video cannot play the hero backdrop shows instead. */
+  .vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: transparent; }
+  .grade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(12,11,34,.92) 0%, rgba(12,11,34,.55) 24%, rgba(12,11,34,0) 46%); }
+  .card { position: absolute; left: 80px; bottom: 74px; width: 1180px; height: 190px; }
+  .slot { position: absolute; inset: 0; display: flex; align-items: center; gap: 40px;
+    clip-path: inset(-30px 100% -30px -40px); transition: clip-path .8s var(--ease-wipe); }
+  .slot.on { clip-path: inset(-30px -40px -30px -40px); }
+  .slot.off { clip-path: inset(-30px -40px -30px 100%); }
+  .slot .txt { min-width: 0; flex: 1; }
+  .slot .t1 { margin-top: 16px; font: italic 700 64px/1.04 var(--display); white-space: nowrap; overflow: hidden; text-shadow: 0 4px 24px rgba(0,0,0,.4); }
+  .slot .t2 { margin-top: 6px; font: 300 40px/1.1 var(--body); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .art { --as: 170px; }
+  .listen .t1 { font-size: 72px; }
+  .listen .t1 span { color: var(--accent); }
+  .clk { position: absolute; right: 90px; bottom: 74px; text-align: right; }
+  .clk .hm { font: 700 168px/0.9 var(--body); font-variant-numeric: tabular-nums; text-shadow: 0 6px 30px rgba(0,0,0,.45); }
+  .clk .hm small { font-size: 64px; color: var(--accent); margin-left: 8px; }
+  .clk .d { margin-top: 10px; font: 300 38px/1 var(--body); color: var(--ink-2); }
+  .clk .d b { font: italic 700 38px/1 var(--display); color: #fff; margin-right: 10px; }
+  .rule { position: absolute; left: 80px; right: 90px; bottom: 44px; height: 4px; background: rgba(255,255,255,.12); }
+  .rule i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent); }
+</style></head>
+<body>
+<div class="bg"><div class="band b1"></div><div class="band b2"></div><div class="band b3"></div></div>
+<video class="vid" id="vid" muted autoplay loop playsinline preload="auto"></video>
+<div class="grade"></div>
+<div class="card a rise" style="--d:.3s">
+  <div class="slot" id="s0"><div class="art"><div class="im none" id="art"></div></div>
+    <div class="txt"><span class="tag pg amber">Now playing</span><div class="t1" id="title"></div><div class="t2" id="artist"></div></div></div>
+  <div class="slot" id="s1"><div class="txt"><span class="tag pg red live"><span class="dot"></span>On air now</span><div class="t1" id="sname"></div><div class="t2" id="shost"></div></div></div>
+  <div class="slot listen" id="s2"><div class="txt"><span class="tag pg">Listen live</span><div class="t1">DAB <span>&middot;</span> NAR App <span>&middot;</span> Web player</div><div class="t2">nowayrshireradio.co.uk</div></div></div>
+</div>
+<div class="clk a rise" style="--d:.45s"><div class="hm"><span id="hm">--:--</span><small id="sec">--</small></div><div class="d"><b id="wd"></b><span id="dm"></span></div></div>
+<div class="rule a fade" style="--d:.6s"><i id="rule"></i></div>
+<script src="js/nar.js"></script>
+<script>
+  var el = NAR.el, HOLD = +NAR.p('hold', 12), cur = -1, avail = [false, false, true], since = 0, lastDay = '';
+  var v = el('vid');
+  v.src = NAR.p('video', '/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/nar-ident.mp4');
+  v.addEventListener('error', function () { v.style.display = 'none'; });
+  var pl = v.play(); if (pl && pl.catch) pl.catch(function () {});
+  function show(i) {
+    for (var k = 0; k < 3; k++) { var s = el('s' + k); if (k === i) { s.className = s.className.replace(/\s*(on|off)/g, ''); void s.offsetWidth; s.className += ' on'; } else if (/\bon\b/.test(s.className)) s.className = s.className.replace(/\s*on/g, '') + ' off'; }
+    cur = i; since = 0;
+  }
+  function advance() { for (var n = 1; n <= 3; n++) { var j = (cur + n) % 3; if (avail[j]) return show(j); } }
+  NAR.onSecond(function (t, w) {
+    el('hm').textContent = NAR.pad(w.h) + ':' + NAR.pad(w.mi); el('sec').textContent = NAR.pad(w.s);
+    var dk = w.y + '-' + w.mo + '-' + w.d;
+    if (dk !== lastDay) { lastDay = dk; el('wd').textContent = NAR.WD[w.wd]; el('dm').textContent = w.d + ' ' + NAR.MO[w.mo - 1]; }
+    if (!document.body.classList.contains('in')) return;
+    if (cur < 0 || !avail[cur]) advance(); else if (++since >= HOLD) advance();
+    el('rule').style.width = (since / HOLD * 100).toFixed(1) + '%';
+  });
+  var lastTrack = '';
+  NAR.nowplaying(function (np) {
+    var tr = NAR.track(np); avail[0] = !!tr;
+    var k = tr ? tr.title + tr.artist : '';
+    if (tr && k !== lastTrack) {
+      lastTrack = k; el('title').textContent = tr.title; el('artist').textContent = tr.artist;
+      var a = el('art');
+      if (tr.art) { a.className = 'im'; a.innerHTML = ''; a.style.backgroundImage = 'url("' + tr.art.replace(/"/g, '%22') + '")'; }
+      else { a.className = 'im none'; a.style.backgroundImage = ''; a.innerHTML = '<img src="logo/nar-stacked-white.svg" alt="">'; }
+      requestAnimationFrame(function () { NAR.shrink(el('title'), 36); });
+    }
+    var oa = np && np.onAir, s = NAR.show(oa && oa.title);
+    avail[1] = !!(oa && s.name);
+    if (avail[1]) { el('sname').textContent = s.name; el('shost').textContent = (s.host ? 'with ' + s.host + ' · ' : '') + (oa.end ? 'until ' + NAR.hhmm(oa.end) : ''); requestAnimationFrame(function () { NAR.shrink(el('sname'), 36); }); }
+  });
+</script>
+</body></html>

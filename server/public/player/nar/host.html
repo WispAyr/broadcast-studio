@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Studio Scene Host</title>
+<link rel="preload" href="fonts/DarkerGrotesque-var.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/MuseoModerno-var.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/MuseoModerno-BoldItalic.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* v6/v7 NAR studio scene host (10 Oct 2026). ONE persistent page per screen; its BS layout never changes.
+     - Every scene page of this screen is loaded once, here, as a same-origin iframe (?hosted=1) and kept live: all stay
+       painted underneath the active one (so nothing is ever cold), and a switch is a pure opacity crossfade of the
+       incoming scene over the outgoing one. No reloads, no blank frame possible (the outgoing scene stays opaque below).
+     - The one studio clock is this page's: v7 = the full LED dial in a persistent left column (same on every scene of
+       both hosts); hosted pages hide their own clocks and lay out to the right of it (x 740-1880).
+     - Crosspoint values: Broadcast Studio forwards xp:* to this page (or nar.js reads GET /api/xp-vars); this page relays
+       them to every scene, so hidden scenes stay current.
+     - Rules (deterministic, from xp:* only) pick the scene; host-config.json "live": false = DRY-RUN (default scene shown,
+       decisions logged to /api/nar-scene-log and the ?debug=1 overlay). */
+  html, body { background: #151435; }
+  /* boot backdrop (until the first scene is painted): the NAR bands, never a flat or white frame */
+  body.up .bg { display: none; }
+  #scenes { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #scenes iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; visibility: hidden; opacity: 1; z-index: 1;
+    background: #151435; will-change: opacity; }
+  /* v7: the one studio clock is the full LED dial, in a persistent left column (x 0-700) that is identical on every
+     scene of both hosts; scenes lay out in x 740-1880. The column is opaque, so nothing under the dial ever changes on a
+     switch. Only text nodes and the dots' classes change, once a second (never re-created). */
+  #col { position: absolute; left: 0; top: 0; width: 700px; height: 1080px; z-index: 20; overflow: hidden;
+    background: linear-gradient(165deg, #0c0b22 0%, color-mix(in srgb, var(--t1) 72%, #0c0b22) 52%, color-mix(in srgb, var(--t2) 34%, #0c0b22) 100%); }
+  #col .cb { position: absolute; top: -12%; bottom: -12%; transform: skewX(-15deg); }
+  #col .cb1 { left: 430px; width: 46px; background: rgba(255, 255, 255, .04); }
+  #col .cb2 { left: 560px; width: 260px; background: rgba(12, 11, 34, .35); }
+  #col .edge { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background: var(--accent); }
+  #col .logo { position: absolute; left: 230px; top: 64px; height: 64px; }
+  #col .dial { left: 40px; top: 170px; width: 620px; height: 620px; }
+  #col .hhmm { font-size: 196px; margin-top: 30px; }
+  #col .ss { font-size: 96px; }
+  #col .src { margin-top: 18px; font-size: 17px; padding: 5px 12px 7px; }
+  #col .dline { position: absolute; left: 40px; width: 620px; top: 826px; text-align: center; }
+  #col .wd { font: italic 700 66px/1 var(--display); white-space: nowrap; }
+  #col .dm { margin-top: 16px; font: 300 46px/1 var(--body); color: var(--ink-2); white-space: nowrap; }
+  /* the source badge appears once the clock source has settled (XP SYNC, or 8 s), so it never flips at boot */
+  #col .src { visibility: hidden; } body.clk-ok #col .src { visibility: visible; }
+  #sample { position: absolute; left: 1310px; transform: translateX(-50%); top: 6px; z-index: 30; display: none; background: #FAA61A; color: #151435;
+    font: 800 22px/1 var(--body); letter-spacing: .2em; padding: 6px 14px; }
+  body.sim #sample { display: block; }
+  #dbg { position: absolute; left: 16px; bottom: 16px; z-index: 40; width: 760px; display: none; background: rgba(0,0,0,.82); color: #e8eaf0;
+    font: 600 17px/1.32 ui-monospace, Menlo, monospace; padding: 12px 14px; white-space: pre-wrap; border-left: 6px solid #FAA61A; }
+  body.debug #dbg { display: block; }
+</style></head>
+<body>
+<div class="bg deep"><div class="band b1"></div><div class="band b4"></div><div class="band b2"></div><div class="band b3"></div></div>
+<div id="scenes"></div>
+<div id="col"><div class="cb cb1"></div><div class="cb cb2"></div><div class="edge"></div>
+  <img class="logo" src="logo/nar-long-white.svg" alt="Now Ayrshire Radio">
+  <div class="dial"><svg id="ring" aria-hidden="true"></svg>
+    <div class="face"><div class="hhmm"><span id="hh">--</span><i>:</i><span id="mi">--</span></div><div class="ss" id="sc">--</div><div class="src"><b></b><span>Local</span></div></div></div>
+  <div class="dline"><div class="wd" id="wd">&nbsp;</div><div class="dm" id="dm">&nbsp;</div></div>
+</div>
+<div id="sample">SAMPLE DATA &middot; SIMULATED SWITCHING</div>
+<div id="dbg"></div>
+<script src="js/nar.js"></script>
+<script>
+(function () {
+  var Q = NAR.q, SCREEN = Q.get('screen') === 'info' ? 'info' : 'presenter', SIM = Q.get('simulate') === '1', DEBUG = Q.get('debug') === '1';
+  var K = SIM ? 0.1 : 1;   // simulate: all dwell/hold/rotation times x0.1 so a whole cycle fits in a minute
+  var B = document.body; if (SIM) B.classList.add('sim'); if (DEBUG) B.classList.add('debug');
+  var CFG = null, SC = {}, shown = null, revealed = false, t0 = Date.now(), firstVarsAt = 0;
+  var LOG = [], SWITCHES = [];
+  window.__host = { screen: SCREEN, log: LOG, switches: SWITCHES, get shown() { return shown; }, get state() { return M; }, get cfg() { return CFG; } };
+
+  // ---------- clock: one element, text-only updates, never re-created ----------
+  var hh = NAR.el('hh'), mi = NAR.el('mi'), scs = NAR.el('sc'), wd = NAR.el('wd'), dm = NAR.el('dm'), setDots = NAR.dial(NAR.el('ring'));
+  function txt(e, v) { if (e.textContent !== v) e.textContent = v; }
+  // monotonic: when the time source settles (server → XP SYNC, ~0.1 s apart) the display never steps back a second
+  var shownSec = 0;
+  NAR.onSecond(function (t, w) {
+    var sec = Math.floor(t / 1000); if (sec <= shownSec && shownSec - sec < 3) return; shownSec = sec;
+    txt(hh, NAR.pad(w.h)); txt(mi, NAR.pad(w.mi)); txt(scs, NAR.pad(w.s)); setDots(w.s);
+    txt(wd, NAR.WD[w.wd]); txt(dm, w.d + ' ' + NAR.MO[w.mo - 1]);
+  });
+  NAR.nowplaying(null);
+  (function settle() { if (NAR.clockSource() === 'xp' || Date.now() - t0 > 8000) B.classList.add('clk-ok'); else setTimeout(settle, 250); })();   // show palette for the clock accent (same as every NAR page)
+
+  // ---------- config (re-read every 15 s: flipping "live" or a pin needs no reload) ----------
+  function cfgLive() { return Q.get('live') === '1' ? true : Q.get('live') === '0' ? false : SIM ? true : !!(CFG && CFG.live); }
+  function pin() { var p = CFG && CFG.pin && CFG.pin[SCREEN]; p = Q.get('pin') || p; return p && SC[p] ? p : null; }
+  function S() { return CFG[SCREEN]; }
+  function loadCfg() {
+    return fetch(NAR.p('config', 'host-config.json'), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j[SCREEN] && j[SCREEN].scenes) CFG = j; }).catch(function () {});
+  }
+
+  // ---------- scenes ----------
+  function build() {
+    var box = NAR.el('scenes'), sc = S().scenes;
+    Object.keys(sc).forEach(function (name) {
+      var f = document.createElement('iframe');
+      f.src = sc[name] + '?hosted=1&static=1' + (SIM ? '&sample=1' : '');   // static: finished frame, no intro animation on a scene
+      f.setAttribute('scrolling', 'no'); f.dataset.scene = name;
+      if (name === 'status') f.style.background = '#0d0e12';
+      var s = SC[name] = { name: name, f: f, ready: false };
+      f.addEventListener('load', function () {
+        var w = f.contentWindow;
+        // ready = loaded + its fonts decoded + two painted frames (no font swap or empty frame can ever be shown)
+        // ready = fonts decoded, the page's finished frame is up (body.in), its first now-playing fetch is back (so the
+        // show palette is already right), then two painted frames. Bounded at 5 s so a broken page can't block the host.
+        post(s, snapshot());
+        var tl = Date.now();
+        (function wait() {
+          var d = w.document, N2 = w.NAR, ok = false;
+          try { ok = d && d.body && d.body.classList.contains('in') && (!d.fonts || d.fonts.status === 'loaded') && (!N2 || !N2.feeds.np || N2.feeds.np.at > 0); } catch (e) {}
+          if (!ok && Date.now() - tl < 5000) return setTimeout(wait, 100);
+          w.requestAnimationFrame(function () { w.requestAnimationFrame(function () {
+            setTimeout(function () { s.ready = true; s.readyMs = Date.now() - t0; if (revealed) { f.style.visibility = 'visible'; } tick(); }, 150);
+          }); });
+        })();
+      });
+      box.appendChild(f);
+    });
+  }
+  function show(name, instant) {
+    var t = SC[name]; if (!t || !t.ready || shown === name) return false;
+    var prev = shown && SC[shown], fade = instant ? 0 : (CFG.fadeMs || 450);
+    Object.keys(SC).forEach(function (k) { var s = SC[k]; if (s !== t && s !== prev) s.f.style.zIndex = 1; if (s.ready && k !== name) s.f.style.visibility = 'visible'; });
+    if (prev) prev.f.style.zIndex = 2;
+    t.f.style.transition = 'none'; t.f.style.opacity = fade ? '0' : '1'; t.f.style.visibility = 'visible'; t.f.style.zIndex = 3;
+    void t.f.offsetWidth;
+    var rec = { from: shown, to: name, at: Date.now(), p0: performance.now(), fadeMs: fade, p1: null };
+    if (fade) { t.f.style.transition = 'opacity ' + fade + 'ms ease-in-out'; t.f.style.opacity = '1'; }
+    var done = function () { rec.p1 = performance.now(); if (prev && shown !== prev.name) prev.f.style.zIndex = 1; };
+    if (fade) { var once = function (e) { if (e.propertyName === 'opacity') { t.f.removeEventListener('transitionend', once); done(); } }; t.f.addEventListener('transitionend', once); }
+    else done();
+    SWITCHES.push(rec); if (SWITCHES.length > 50) SWITCHES.shift();
+    shown = name; revealed = true; setTimeout(function () { B.classList.add('up'); }, fade + 100);
+    return true;
+  }
+
+  // ---------- Crosspoint values: relay to every scene (hidden ones too) ----------
+  function snapshot() { var o = {}; Object.keys(NAR.xpv).forEach(function (id) { var x = NAR.xpv[id]; o[id] = { value: x.value, liveness: x.liveness }; }); return o; }
+  function post(s, vars) { try { if (Object.keys(vars).length) s.f.contentWindow.postMessage({ bs: 'vars', v: 1, vars: vars }, location.origin); } catch (e) {} }
+  var Qd = {}, qn = 0;
+  NAR.onXp(function (id, x) { if (!firstVarsAt) firstVarsAt = Date.now(); Qd[id] = { value: x.value, liveness: x.liveness }; qn++; });
+  setInterval(function () { if (!qn) return; var v = Qd; Qd = {}; qn = 0; Object.keys(SC).forEach(function (k) { if (SC[k].f.contentWindow) post(SC[k], v); }); }, 150);
+
+  // ---------- rules (deterministic; xp:* only; stale data never triggers a content scene) ----------
+  function x(id) { return NAR.xpv[id] || null; }
+  function lv(id) { var v = x(id); return v && v.liveness === 'live' && v.value != null ? v.value : null; }
+  function isLive(id) { var v = x(id); return !!(v && v.liveness === 'live'); }
+  function num(v) { return typeof v === 'number' && isFinite(v) && v > 1e12; }
+  var simMinute = null;
+  function minute() { return simMinute != null ? simMinute : NAR.wall(NAR.now()).mi; }
+  function inWin(m, w) { return w[0] <= w[1] ? m >= w[0] && m <= w[1] : (m >= w[0] || m <= w[1]); }
+  function presenterWant() {
+    var c = S(), np = lv('xp:myriad.nowplaying'), br = lv('xp:myriad.break'), n = NAR.now(), lead = c.segueLeadS * 1000;
+    if (br && br.state === 'in') return { scene: 'segue', reason: 'ad break' + (br.adverts ? ' (' + br.adverts + ' adverts)' : '') };
+    if (br && br.state === 'coming' && num(br.breakAtMs) && br.breakAtMs - n <= lead && br.breakAtMs - n > -5000) return { scene: 'segue', reason: 'break in ' + Math.max(0, Math.round((br.breakAtMs - n) / 1000)) + ' s' };
+    var cur = np && np.current;
+    if (cur && cur.type === 'song' && cur.state !== 'completed' && num(cur.endsAtMs)) { var left = cur.endsAtMs - n; if (left > 0 && left <= lead) return { scene: 'segue', reason: 'song ends in ' + Math.round(left / 1000) + ' s' }; }
+    var m = minute();
+    if (c.travelWindows.some(function (w) { return inWin(m, w); }) && ['xp:feed.roads', 'xp:feed.rail', 'xp:feed.ferries'].some(isLive)) return { scene: 'bulletin', reason: 'travel slot :' + NAR.pad(m) };
+    return { scene: c['default'], reason: 'default' };
+  }
+  function infoAlert() {
+    var band = lv('xp:storm.band'), st = lv('xp:storm.state'), ws = lv('xp:weather.warnings.state');
+    if (isLive('xp:feed.storm') && (st === 'watch' || band === 'amber' || band === 'red')) return { scene: 'storm', reason: 'storm ' + (band || st) };
+    if (isLive('xp:feed.warnings') && (ws === 'amber' || ws === 'red')) return { scene: 'storm', reason: ws + ' Met Office warning' };
+    var stale = S().staleKeys.filter(function (k) { var v = x(k); return v ? v.liveness !== 'live' : Date.now() - t0 > 60000; });
+    if (stale.length) return { scene: 'status', reason: 'stale: ' + stale.map(function (k) { return k.replace(/^xp:(feed\.)?/, ''); }).join(', ') };
+    return null;
+  }
+  var M = { cur: null, since: 0, reason: '', cand: null, candSince: 0, trig: null, rotIdx: 0, rotSince: 0 };
+  function want(now) {
+    var c = S(), w;
+    if (SCREEN === 'presenter') {
+      w = presenterWant();
+      if (w.scene !== c['default']) M.trig = { scene: w.scene, reason: w.reason, at: now };
+      else if (M.trig && now - M.trig.at < c.exitHoldMs * K) w = { scene: M.trig.scene, reason: M.trig.reason + ' (holding)' };
+      return w;
+    }
+    var a = infoAlert();
+    if (a) { M.trig = { scene: a.scene, reason: a.reason, at: now }; M.rotSince = now; return a; }
+    if (M.trig && now - M.trig.at < c.exitHoldMs * K) { M.rotSince = now; return { scene: M.trig.scene, reason: M.trig.reason + ' (holding)' }; }
+    M.trig = null;
+    var r = c.rotate; if (!M.rotSince) M.rotSince = now;
+    if (now - M.rotSince >= r[M.rotIdx][1] * 1000 * K) { M.rotIdx = (M.rotIdx + 1) % r.length; M.rotSince = now; }
+    return { scene: r[M.rotIdx][0], reason: 'rotation' };
+  }
+  function decide(now) {
+    var c = S(), w = want(now);
+    if (M.cur === null) { M.cur = w.scene; M.since = now; M.reason = w.reason; return 'boot'; }
+    if (w.scene === M.cur) { M.cand = null; M.reason = w.reason; return null; }
+    if (M.cand !== w.scene) { M.cand = w.scene; M.candSince = now; }
+    if (w.reason !== 'rotation' && now - M.candSince < c.enterMs * K) return null;
+    if (now - M.since < c.minDwellMs * K) return null;
+    M.cur = w.scene; M.since = now; M.reason = w.reason; M.cand = null; return 'switch';
+  }
+  function displayed() { return pin() || (cfgLive() ? M.cur : null) || S()['default']; }
+
+  // ---------- log (ring + /api/nar-scene-log; simulate never posts) ----------
+  var lastKey = '';
+  function log(kind) {
+    var e = { t: Date.now(), screen: SCREEN, mode: SIM ? 'simulate' : cfgLive() ? 'live' : 'dry-run', scene: displayed(), would: M.cur, reason: M.reason + (pin() ? ' [pinned ' + pin() + ']' : ''), kind: kind };
+    var k = e.mode + '|' + e.scene + '|' + e.would; if (k === lastKey && kind !== 'boot') return; lastKey = k;
+    LOG.push(e); if (LOG.length > 200) LOG.shift();
+    console.log('[nar-host]', SCREEN, e.mode, 'showing', e.scene, '· would show', e.would, '·', e.reason);
+    if (!SIM) fetch('/api/nar-scene-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(e), keepalive: true }).catch(function () {});
+  }
+
+  function tick() {
+    if (!CFG) return;
+    var now = Date.now();
+    // boot: wait for Crosspoint values (or 6 s) so a (re)loaded screen comes straight up on the right scene
+    if (M.cur === null && !firstVarsAt && now - t0 < 6000) { renderDbg(); return; }
+    var r = decide(now);
+    var d = displayed();
+    if (!revealed) { if (show(d, true)) log('boot'); }
+    else if (d !== shown) { if (show(d, false)) log('switch'); }
+    else if (r) log(r === 'switch' ? 'would-switch' : r);
+    renderDbg();
+  }
+  function renderDbg() {
+    if (!DEBUG) return;
+    var c = CFG && S(), now = Date.now();
+    NAR.el('dbg').textContent = 'NAR scene host · ' + SCREEN + ' · ' + (SIM ? 'SIMULATE' : cfgLive() ? 'LIVE' : 'DRY-RUN') + (pin() ? ' · PINNED ' + pin() : '') +
+      '\nshowing  ' + shown + '\nrules    ' + M.cur + '  (' + M.reason + ')' + (M.cand ? '\npending  ' + M.cand + ' for ' + ((now - M.candSince) / 1000).toFixed(1) + ' s' : '') +
+      '\ndwell    ' + (M.since ? ((now - M.since) / 1000).toFixed(0) + ' s' : '-') + (c ? ' / min ' + (c.minDwellMs * K / 1000) + ' s' : '') +
+      '\nscenes   ' + Object.keys(SC).map(function (k) { return k + (SC[k].ready ? '✓' : '…'); }).join(' ') +
+      '\nlast     ' + LOG.slice(-4).reverse().map(function (e) { return NAR.hhmm(e.t) + ' ' + e.kind + ' ' + e.scene + '/' + e.would; }).join('\n         ') +
+      (SWITCHES.length ? '\nswitch   ' + SWITCHES.slice(-1).map(function (s) { return s.from + '→' + s.to + ' ' + (s.p1 ? (s.p1 - s.p0).toFixed(0) + ' ms' : '…'); }) : '');
+  }
+
+  // ---------- simulate (?simulate=1): scripted SAMPLE DATA through the same rules ----------
+  if (SIM) {
+    var SK = { 'xp:myriad.nowplaying': 1, 'xp:myriad.break': 1, 'xp:storm.state': 1, 'xp:storm.band': 1, 'xp:storm.status': 1, 'xp:feed.storm': 1, 'xp:weather.warnings.state': 1, 'xp:feed.warnings': 1, 'xp:feed.roads': 1, 'xp:feed.rail': 1, 'xp:feed.ferries': 1 };
+    var realIn = NAR._xpIn;
+    NAR._xpIn = function (vars) { var o = {}; Object.keys(vars).forEach(function (k) { if (!SK[k]) o[k] = vars[k]; }); realIn(o); };
+    var L = function (v) { return { value: v, liveness: 'live' }; }, ST = { value: null, liveness: 'stale' };
+    var song = function (p0, left, t, a) { return L({ current: { type: 'song', title: t, artist: a, startedAtMs: p0 - 120000, endsAtMs: p0 + left * 1000 }, next: { type: 'jingle', title: 'NAR ident — Made in Ayrshire' } }); };
+    var base = { 'xp:myriad.break': L({ state: 'clear', adverts: 0 }), 'xp:feed.roads': L('ok'), 'xp:feed.rail': L('normal'), 'xp:feed.ferries': L('ok'), 'xp:feed.warnings': L('none'), 'xp:feed.storm': L('ok'), 'xp:storm.state': L('ok'), 'xp:storm.band': L(''), 'xp:storm.status': L('All clear'), 'xp:weather.warnings.state': L('none') };
+    var P = SCREEN === 'presenter' ? [
+      [6000, 10, function (p0) { return { 'xp:myriad.nowplaying': song(p0, 180, 'Caledonia', 'Dougie MacLean') }; }],
+      [8000, 10, function (p0) { return { 'xp:myriad.nowplaying': song(p0, 52, 'Moonlight Shadow', 'Mike Oldfield') }; }],
+      [8000, 10, function (p0) { return { 'xp:myriad.nowplaying': L({ current: { type: 'advert', title: 'The Ironing Store Ayr', startedAtMs: p0, endsAtMs: p0 + 30000 }, next: { type: 'jingle', title: 'NAR ident' } }), 'xp:myriad.break': L({ state: 'in', adverts: 3, current: { title: 'The Ironing Store Ayr' }, breakAtMs: p0 - 1000, breakEndsAtMs: p0 + 95000 }) }; }],
+      [8000, 59, function (p0) { return { 'xp:myriad.nowplaying': song(p0, 170, 'Letter from America', 'The Proclaimers') }; }],
+      [6000, 12, function (p0) { return { 'xp:myriad.nowplaying': song(p0, 160, 'Letter from America', 'The Proclaimers') }; }]
+    ] : [
+      [26000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }) }; }],
+      [9000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }), 'xp:storm.state': L('watch'), 'xp:storm.band': L('amber'), 'xp:storm.status': L('Watch') }; }],
+      [12000, null, function () { return { 'xp:myriad.nowplaying': ST }; }],
+      [9000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }) }; }]
+    ];
+    var pi = 0, pStart = Date.now();
+    var simTick = function () {
+      var now = Date.now(); if (now - pStart >= P[pi][0]) { pi = (pi + 1) % P.length; pStart = now; }
+      simMinute = P[pi][1]; var v = Object.assign({}, base, P[pi][2](pStart)); realIn(v);
+      window.__host.simPhase = pi;
+    };
+    simTick(); setInterval(simTick, 500);
+  }
+
+  loadCfg().then(function () {
+    if (!CFG) { NAR.el('dbg').textContent = 'host-config.json missing'; return; }
+    build(); setInterval(tick, 250); setInterval(loadCfg, 15000);
+  });
+})();
+</script>
+</body></html>

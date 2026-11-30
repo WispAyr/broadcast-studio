@@ -1,0 +1,143 @@
+/* NAR screen package — shared tokens, backdrop and motion for the Broadcast Studio wall layouts.
+   Built to the SideLiner's graphics standard (player/sideliners): NAR Brand Guidelines v2 palette only,
+   hero gradient backdrop with slow-drifting 15-degree bands, MuseoModerno Bold Italic for display,
+   Darker Grotesque 300/700 for text, slanted panels, navy glass with an amber top rule, wipe/rise motion.
+   Every page is authored on a fixed stage (1920x1080, or 1080x1920 portrait) and scaled to its frame
+   by nar.js, so it runs unchanged as a web_source module, a gfx overlay or an OBS browser source. */
+
+@font-face { font-family: 'MuseoModerno'; src: url(../fonts/MuseoModerno-BoldItalic.ttf); font-weight: 700; font-style: italic; }
+@font-face { font-family: 'MuseoModerno'; src: url(../fonts/MuseoModerno-var.ttf); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: 'Darker Grotesque'; src: url(../fonts/DarkerGrotesque-var.ttf); font-weight: 300 900; }
+
+:root {
+  --orange: #F15A22; --red: #ED1B2F; --amber: #FAA61A; --navy: #151435;
+  --purple: #7B3B8E; --raspberry: #BE1E58; --aqua: #7AC4D3;
+  --navy-glass: rgba(21, 20, 53, .92);
+  --navy-soft: rgba(21, 20, 53, .55);
+  --ink-2: rgba(255, 255, 255, .78);
+  --ink-3: rgba(255, 255, 255, .5);
+  --hero: linear-gradient(120deg, #151435, #7B3B8E, #F15A22);
+  --hero-deep: linear-gradient(120deg, #0c0b22 0%, #151435 45%, #3b1f52 80%, #5a2140 100%);
+  --ease: cubic-bezier(.2, .9, .2, 1);
+  --ease-wipe: cubic-bezier(.75, 0, .2, 1);
+  --display: 'MuseoModerno', 'Arial Black', sans-serif;
+  --body: 'Darker Grotesque', 'Arial Narrow', sans-serif;
+}
+/* ---------- Show theme (v3): nar.js sets these from the on-air show (themes.json); registered as colours so a
+   show change cross-fades the backdrop and accents instead of cutting. Defaults are the master guideline palette. ---------- */
+@property --t1 { syntax: '<color>'; inherits: true; initial-value: #151435; }
+@property --t2 { syntax: '<color>'; inherits: true; initial-value: #7B3B8E; }
+@property --t3 { syntax: '<color>'; inherits: true; initial-value: #F15A22; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #FAA61A; }
+@property --panel { syntax: '<color>'; inherits: true; initial-value: #7B3B8E; }
+@property --b1a { syntax: '<number>'; inherits: true; initial-value: .5; }
+:root { --t1: #151435; --t2: #7B3B8E; --t3: #F15A22; --accent: #FAA61A; --panel: #7B3B8E; --b1a: .5;
+  transition: --t1 2.4s ease, --t2 2.4s ease, --t3 2.4s ease, --accent 2.4s ease, --panel 2.4s ease, --b1a 2.4s ease; }
+html.static-theme { transition: none; }
+* { box-sizing: border-box; }
+html { margin: 0; overflow: hidden; background: #151435; width: 100%; height: 100%; }
+html.clear { background: transparent; }
+body {
+  margin: 0; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+  transform-origin: 0 0; color: #fff; font-family: var(--body); font-weight: 700;
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+}
+body.portrait { width: 1080px; height: 1920px; }
+
+/* ---------- Backdrop: guideline hero gradient + drifting slanted bands ---------- */
+.bg { position: absolute; inset: 0; background: var(--hero); background: linear-gradient(120deg, var(--t1), var(--t2), var(--t3)); overflow: hidden; }
+.bg.deep { background: var(--hero-deep);
+  background: linear-gradient(120deg, #0c0b22 0%, color-mix(in srgb, var(--t1) 70%, #0c0b22) 45%, color-mix(in srgb, var(--t2) 42%, #151435) 80%, color-mix(in srgb, var(--t3) 38%, #151435) 100%); }
+.band { position: absolute; top: -12%; bottom: -12%; transform: skewX(-15deg); }
+.b1 { left: -12%; width: 1180px; background: rgba(21, 20, 53, var(--b1a)); }
+.b2 { left: 63%; width: 110px; background: color-mix(in srgb, var(--accent) 12%, transparent); animation: drift 29s ease-in-out infinite alternate-reverse; }
+.b3 { left: 86%; width: 520px; background: rgba(21, 20, 53, .26); animation: drift 37s ease-in-out infinite alternate; }
+.b4 { left: 40%; width: 46px; background: rgba(255, 255, 255, .05); animation: drift 23s ease-in-out infinite alternate; }
+@keyframes drift { to { translate: -120px 0; } }
+.grain { position: absolute; inset: 0; pointer-events: none; opacity: .06; mix-blend-mode: overlay;
+  background-image: radial-gradient(rgba(255,255,255,.9) 1px, transparent 1px); background-size: 3px 3px; }
+
+/* ---------- Motion (body.in = to rest) ---------- */
+.a { transition: transform .75s var(--ease) var(--d, 0s), opacity .5s ease var(--d, 0s), clip-path .7s var(--ease-wipe) var(--d, 0s); }
+.wipe   { clip-path: inset(-20px 100% -20px -40px); }
+.wipe-r { clip-path: inset(-20px -40px -20px 100%); }
+.wipe-up{ clip-path: inset(100% -40px -20px -40px); }
+.in .wipe, .in .wipe-r, .in .wipe-up { clip-path: inset(-20px -40px -20px -40px); }
+.rise { transform: translateY(34px); opacity: 0; }
+.slide { transform: translateX(-60px); opacity: 0; }
+.fade { opacity: 0; }
+.pop { transform: scale(.6); opacity: 0; }
+.in .rise, .in .slide, .in .fade, .in .pop { transform: none; opacity: 1; }
+.static * { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }
+/* swap: content changes cross-fade with a short rise (used when the track / show changes) */
+.swap { animation: swapIn .7s var(--ease) both; }
+@keyframes swapIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Slanted panel (the ~15-degree lean from the show artwork) ---------- */
+.pg { position: relative; z-index: 0; }
+.pg::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pg, var(--panel));
+  clip-path: polygon(var(--k, 12px) 0, 100% 0, calc(100% - var(--k, 12px)) 100%, 0 100%); }
+.tag { --k: 12px; padding: 9px 28px 11px 24px; font: 700 28px/1 var(--body); letter-spacing: .18em; text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+.tag.red { --pg: var(--red); } .tag.amber { --pg: var(--amber); color: var(--navy); } .tag.navy { --pg: var(--navy); }
+.tag.aqua { --pg: var(--aqua); color: var(--navy); }
+.dot { width: 13px; height: 13px; border-radius: 50%; background: currentColor; flex: none; }
+/* v4: no fake blink. The dot pulses only on a real mic-live from Crosspoint (nar.js airState). */
+.mic-live.in .live .dot, .mic-live.in .dot.live { animation: pulse 1.6s ease-in-out infinite; }
+.xp-offair .tag.live { opacity: .45; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.glass { background: var(--navy-glass); border-top: 5px solid var(--accent); }
+.glass.onair { border-top-color: var(--red); }
+.strip { display: flex; align-items: center; gap: 16px; padding: 14px 30px 16px; background: #fff; color: var(--navy);
+  font: 700 32px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+.strip b { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.strip .em { color: var(--purple); }
+.sep { width: 9px; height: 9px; background: var(--accent); transform: skewX(-15deg); flex: none; display: inline-block; }
+.lbl { font: 700 24px/1 var(--body); letter-spacing: .22em; text-transform: uppercase; color: var(--ink-2); }
+.display { font-family: var(--display); font-style: italic; font-weight: 700; }
+.light { font-weight: 300; }
+.num { font-variant-numeric: tabular-nums; }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- LED dial (60 seconds dots + 12 hour markers) ---------- */
+.dial { position: absolute; }
+.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dial .hm { fill: rgba(255, 255, 255, .92); }
+.dial .sd { fill: rgba(255, 255, 255, .11); }
+.dial .sd.q { fill: rgba(255, 255, 255, .2); }
+.dial .sd.on { fill: var(--accent); filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 85%, transparent)); }
+.dial .sd.lead { fill: color-mix(in srgb, var(--accent) 18%, #fff); filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 3px #fff); }
+.face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.hhmm { font: 700 236px/1 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -.01em; margin-top: 40px; text-shadow: 0 4px 30px rgba(21, 20, 53, .35); }
+.hhmm i { font-style: normal; display: inline-block; width: .26em; text-align: center; transform: translateY(-.06em); }
+.ss { margin-top: 2px; font: 700 120px/1 var(--body); font-variant-numeric: tabular-nums; color: var(--accent); }
+.src { margin-top: 26px; display: flex; align-items: center; gap: 10px; padding: 6px 14px 8px; border: 2px solid rgba(255,255,255,.35);
+  font: 700 19px/1 var(--body); letter-spacing: .22em; text-transform: uppercase; color: var(--ink-2); }
+.src b { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+.src.sync { border-color: var(--aqua); color: var(--aqua); }
+.src.xp { border-color: var(--aqua); background: var(--aqua); color: var(--navy); }   /* clock follows Crosspoint studio time */
+.src.local { border-color: var(--amber); color: var(--amber); }
+
+/* ---------- Artwork tile: square art on a slanted amber block ---------- */
+.art { position: relative; flex: none; width: var(--as, 220px); height: var(--as, 220px); }
+.art::before { content: ''; position: absolute; left: 18px; top: 18px; right: -18px; bottom: -18px; background: var(--accent);
+  clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%); }
+.art .im { position: absolute; inset: 0; background: #0f0e2a center / cover no-repeat; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.art .im.none { display: grid; place-items: center; background: var(--hero); background: linear-gradient(120deg, var(--t1), var(--t2), var(--t3)); }
+.art .im.none img { width: 62%; opacity: .95; }
+
+/* progress bar */
+.prog { position: relative; height: 10px; background: rgba(255,255,255,.14); overflow: hidden; }
+.prog i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width 1s linear; }
+.prog.red i { background: var(--red); }
+
+/* v6/v7 scene host: the host draws the one studio clock (v7: the LED dial in a persistent left column, x 0-700) and the
+   logo above it; hosted pages hide their own clocks and logo and lay out in x 740-1880 (page CSS adds the rest). */
+.hosted .clocks, .hosted .ck, .hosted .hd > .tm { display: none !important; }
+.hosted .hd { left: 740px !important; }
+.hosted .hd > img, .hosted .hd > .vr { display: none; }
+.hosted .air { left: 740px !important; width: 1140px !important; display: grid !important; grid-template-columns: auto minmax(0, 1fr);
+  align-content: center; column-gap: 26px !important; row-gap: 9px; }
+.hosted .air .tag { grid-row: 1 / span 2; align-self: center; }
+.hosted .air .show { font-size: 42px !important; } .hosted .air .show .light { font-size: 34px !important; }
+.hosted .air .lst { font-size: 19px !important; letter-spacing: .16em !important; color: var(--ink-3) !important; }
