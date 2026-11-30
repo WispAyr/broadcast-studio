@@ -1,0 +1,381 @@
+{
+ "v": 1,
+ "generated": "2026-10-10",
+ "brand": {
+  "NOW Radio Blue": "#151435",
+  "NOW Radio Red": "#F15A22",
+  "NOW Radio Sky Blue": "#7AC4D3",
+  "Midweek": "#FAA61A",
+  "Dj mash": "#7B3B8E",
+  "NOW Radio Real Red": "#ED1B2F",
+  "NOW RadioTeal": "#389E9E",
+  "NOW Radio Rubine Red": "#BE1E58",
+  "NOW Radio Candy Pink": "#F599B1",
+  "NOW Radio Tan": "#C3AC8F"
+ },
+ "source": "NAR Brand Guidelines v2 swatches, plus colours sampled from the 22 kept 'Card —' layouts (tvcard-*.jpg/png, studio c916d613). Every card shares MuseoModerno Bold Italic titles, the stacked NOW Ayrshire radio mark top-left, the NOW Radio Blue slanted panel top-right (#0E1330, dE 4) and the 'feeling' mark bottom-right. Fonts and logo are consistent; only the backdrop colours vary.",
+ "default": "master",
+ "families": {
+  "master": {
+   "label": "NAR master (guideline hero)",
+   "stops": [
+    "#151435",
+    "#7B3B8E",
+    "#F15A22"
+   ],
+   "accent": "#FAA61A",
+   "panel": "#7B3B8E",
+   "dark": true,
+   "card": null,
+   "note": "Guideline hero gradient. Used off-air, when the show is unknown, and when nowplaying is stale."
+  },
+  "sunrise": {
+   "label": "Sunrise (amber, red-orange, candy pink)",
+   "stops": [
+    "#FAA61A",
+    "#F15A22",
+    "#F599B1"
+   ],
+   "accent": "#FAA61A",
+   "panel": "#F15A22",
+   "dark": false,
+   "card": [
+    "#FBAB1F",
+    "#EF462D",
+    "#F599AA"
+   ],
+   "note": "On palette (dE ≤ 4 at the stops). Weekend Breakfast runs redder and peachier (#EB4E48, #F0733B, #EF889C)."
+  },
+  "candy": {
+   "label": "Candy (real red, candy pink, sky blue)",
+   "stops": [
+    "#ED1B2F",
+    "#F599B1",
+    "#7AC4D3"
+   ],
+   "accent": "#7AC4D3",
+   "panel": "#ED1B2F",
+   "dark": false,
+   "card": [
+    "#EE4278",
+    "#EEADCC",
+    "#7FCFF1"
+   ],
+   "note": "Cards lead with a hot pink #EE4278 that is not a swatch (between Real Red and Rubine, dE ~14). Their blue #7FCFF1 is lighter and bluer than Sky Blue (dE ~11). The pale #D6E2F4 is off palette."
+  },
+  "lilac": {
+   "label": "Lilac (Hot Country Countdown)",
+   "stops": [
+    "#BE1E58",
+    "#F599B1",
+    "#7AC4D3"
+   ],
+   "accent": "#F599B1",
+   "panel": "#BE1E58",
+   "dark": false,
+   "card": [
+    "#E86581",
+    "#DDC9E1",
+    "#A4BEDD"
+   ],
+   "note": "Lilac #DDC9E1 and periwinkle #A4BEDD have no guideline swatch (dE 30 and 18). It is the only card in this family."
+  },
+  "coast": {
+   "label": "Coast (red-orange, amber, sky or teal)",
+   "stops": [
+    "#F15A22",
+    "#FAA61A",
+    "#7AC4D3"
+   ],
+   "accent": "#7AC4D3",
+   "panel": "#F15A22",
+   "dark": false,
+   "card": [
+    "#E68B5C",
+    "#C5B293",
+    "#92D1D1"
+   ],
+   "note": "Amplified's peach #E68B5C sits off the reds (dE 33). Now Country uses a cyan #1FB9E5 and a dark teal #316877, so it is closer to NOW RadioTeal."
+  },
+  "club": {
+   "label": "Club (blue, purple, rubine)",
+   "stops": [
+    "#151435",
+    "#7B3B8E",
+    "#BE1E58"
+   ],
+   "accent": "#7AC4D3",
+   "panel": "#7B3B8E",
+   "dark": true,
+   "card": [
+    "#2D5AA8",
+    "#6B3A96",
+    "#CF2E4A"
+   ],
+   "note": "Five dance-night cards share one template. Its royal blue #2D5AA8 and cyan #0F8DCC are not brand colours (dE 32–35), and its magenta #95267E and red #CF2E4A sit off Rubine (dE ~16). The guidelines literally name purple 'Dj mash'."
+  },
+  "gold": {
+   "label": "Gold (navy and amber)",
+   "stops": [
+    "#151435",
+    "#151435",
+    "#FAA61A"
+   ],
+   "accent": "#FAA61A",
+   "panel": "#F15A22",
+   "dark": true,
+   "card": [
+    "#1C1C28",
+    "#493B34",
+    "#FDC725"
+   ],
+   "note": "Cards use a neutral near-black #1C1C28 rather than NOW Radio Blue (dE 16), and a yellower gold #FDC725 rather than Midweek amber (dE 18)."
+  },
+  "rubine": {
+   "label": "Night rubine (navy, rubine, teal)",
+   "stops": [
+    "#151435",
+    "#BE1E58",
+    "#389E9E"
+   ],
+   "accent": "#7AC4D3",
+   "panel": "#BE1E58",
+   "dark": true,
+   "card": [
+    "#1C1C28",
+    "#D02573",
+    "#00678A"
+   ],
+   "note": "Near-black #1C1C28 again (not NOW Radio Blue). The pink-rubine #D02573 is brighter than Rubine (dE ~12), and the deep teal #00678A is not NOW RadioTeal (dE 31). The promo cards (entry form, school funding) use the same backdrop."
+  }
+ },
+ "shows": {
+  "ali-michael": {
+   "name": "Ali & Michael in the Morning",
+   "match": [
+    "ali\\s*(&|and)\\s*michael"
+   ],
+   "family": "sunrise",
+   "card_layout": "bf50745a-d261-4baa-b492-5853cd2c3928",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-a-m-caledonian.jpg",
+   "schedule_uid": null,
+   "note": "Weekdays 06–10. Caledonian sponsor mark."
+  },
+  "weekend-breakfast": {
+   "name": "Weekend Breakfast",
+   "match": [
+    "weekend breakfast"
+   ],
+   "family": "sunrise",
+   "card_layout": "2b2efedc",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-weekend-breakfast.jpg",
+   "schedule_uid": "12327",
+   "note": "Redder and peachier than the A&M card."
+  },
+  "ten-oclock-takeover": {
+   "name": "Ten O'clock Takeover with Liam Dolan",
+   "match": [
+    "ten o.?clock takeover",
+    "liam dolan"
+   ],
+   "family": "candy",
+   "card_layout": "37933acd-3a01-46a7-9790-ef77a0235534",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-ten-oclock-takeover.jpg",
+   "schedule_uid": null,
+   "note": "Weekdays 10–14. Its right-hand edge goes pink #EB5BA0 where Sunday Late goes amber."
+  },
+  "sunday-late": {
+   "name": "Sunday Late with Chris Kinloch",
+   "match": [
+    "sunday late",
+    "chris kinloch"
+   ],
+   "family": "candy",
+   "card_layout": "c16125a5",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-sunday-late.jpg",
+   "schedule_uid": null,
+   "note": null
+  },
+  "evening-vibes": {
+   "name": "Evening Vibes with Amanda Jean",
+   "match": [
+    "evening vibes"
+   ],
+   "family": "candy",
+   "card_layout": "74a4fd50-d38b-4f53-aa80-f200fce1bd8d",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-evening-vibes-v3.jpg",
+   "schedule_uid": null,
+   "note": "v3 card. Its top-left #ED2B6C is closest to Real Red."
+  },
+  "hot-country-countdown": {
+   "name": "The Hot Country Countdown with Amanda Jean",
+   "match": [
+    "hot country"
+   ],
+   "family": "lilac",
+   "card_layout": "3a9fbe19",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-hot-country-countdown.jpg",
+   "schedule_uid": null,
+   "note": null
+  },
+  "amplified": {
+   "name": "Now Ayrshire Amplified with Fraser Thomson",
+   "match": [
+    "amplified",
+    "fraser thomson"
+   ],
+   "family": "coast",
+   "card_layout": "7c0536cc",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-amplified.jpg",
+   "schedule_uid": null,
+   "note": "ESSJAY sponsor mark."
+  },
+  "now-country": {
+   "name": "Now Country with John Collins",
+   "match": [
+    "now country",
+    "john collins"
+   ],
+   "family": "coast",
+   "card_layout": "fe81d5c6-354b-4200-810f-2e4db2c4bda1",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-now-country.jpg",
+   "schedule_uid": null,
+   "note": "Teal-leaning (#316877) where Amplified is sky-leaning."
+  },
+  "now-dance-after-party": {
+   "name": "Now Dance: The After Party with Elliot Boyce",
+   "match": [
+    "after party"
+   ],
+   "family": "club",
+   "card_layout": "93483f0a",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-after-party.jpg",
+   "schedule_uid": "12447",
+   "note": null
+  },
+  "now-dance": {
+   "name": "Now Dance with MC Colin McArdle",
+   "match": [
+    "now dance",
+    "colin mcardle"
+   ],
+   "family": "club",
+   "card_layout": "8a19980e",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-now-dance.jpg",
+   "schedule_uid": "12325",
+   "note": "Gracie O'Mally's sponsor mark."
+  },
+  "club-mix": {
+   "name": "The Club Mix with Michael Smith",
+   "match": [
+    "club mix",
+    "michael smith"
+   ],
+   "family": "club",
+   "card_layout": "1ef3e296-18db-477c-9bc6-cfc9bae090be",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-club-mix-v2.jpg",
+   "schedule_uid": null,
+   "note": "Its bottom-right corner goes amber, where the other club cards go dark."
+  },
+  "house-party": {
+   "name": "House Party with Josh & Harry",
+   "match": [
+    "house party",
+    "josh\\s*(&|and)\\s*harry"
+   ],
+   "family": "club",
+   "card_layout": "e37d5c1e-847c-4b10-9a48-4c1ebc87ab86",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-house-party.jpg",
+   "schedule_uid": null,
+   "note": null
+  },
+  "dj-mash": {
+   "name": "Late Night House Grooves with DJ Mash",
+   "match": [
+    "dj mash",
+    "house grooves"
+   ],
+   "family": "club",
+   "card_layout": "9cc68c28",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-mash.jpg",
+   "schedule_uid": "1817",
+   "note": "The guidelines name purple #7B3B8E 'Dj mash'. The card's purple #6B3A96 is close (dE 8)."
+  },
+  "up-the-road": {
+   "name": "Up the Road with Billy & Bex",
+   "match": [
+    "up the road",
+    "billy\\s*(&|and)\\s*bex"
+   ],
+   "family": "gold",
+   "card_layout": "7f2939db-4a36-401b-8316-57bb7a5c0365",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-up-the-road.jpg",
+   "schedule_uid": null,
+   "note": "Weekdays 14–18."
+  },
+  "saturday-afternoon": {
+   "name": "Saturday Afternoon with Paul Harper",
+   "match": [
+    "saturday afternoon",
+    "paul harper"
+   ],
+   "family": "gold",
+   "card_layout": "4d20a4b5",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-saturday-afternoons.jpg",
+   "schedule_uid": "13770",
+   "note": "Ayrshire Climbing Centre sponsor mark."
+  },
+  "sunday-service": {
+   "name": "Sunday Service with Dominik Diamond",
+   "match": [
+    "sunday service",
+    "dominik diamond"
+   ],
+   "family": "gold",
+   "card_layout": "13848d2c",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-sunday-service.jpg",
+   "schedule_uid": null,
+   "note": null
+  },
+  "ayrshire-insights": {
+   "name": "Ayrshire Insights with Elliot Boyce",
+   "match": [
+    "ayrshire insights"
+   ],
+   "family": "rubine",
+   "card_layout": "547b9bf4",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-ayrshire-insights.jpg",
+   "schedule_uid": null,
+   "note": "Billy Bowie sponsor mark."
+  },
+  "sideliners": {
+   "name": "Sideliners with Scott Watson",
+   "match": [
+    "sideliners",
+    "scott watson"
+   ],
+   "family": "rubine",
+   "card_layout": "4e11eb4c",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-sideliners.jpg",
+   "schedule_uid": "1813",
+   "note": "DISAGREES with the SideLiners graphics package. player/sideliners/css/sl.css uses the guideline hero (navy, purple, orange) plus a purple-to-navy bar; the card is night rubine and teal."
+  },
+  "non-stop-nights": {
+   "name": "Non-Stop Nights",
+   "match": [
+    "non.?stop nights",
+    "through the night"
+   ],
+   "family": "rubine",
+   "card_layout": "47556a1a-11ba-4273-8b9b-a813314722c6",
+   "card": "/uploads/c916d613-d5c1-4beb-8db2-14da3a228c74/tvcard-ident.jpg",
+   "schedule_uid": "12524",
+   "note": "The station ident card stands in for the show. Its backdrop is night rubine, not the master hero."
+  }
+ },
+ "not_shows": {
+  "contact": "tvcard-19-contact.png: peach and yellow (#FFDA2A, #F8A265); off palette, a promo.",
+  "entry-form": "tvcard-20-entry-form.png: night rubine backdrop, a promo.",
+  "school-funding": "tvcard-21-school-funding.png: night rubine backdrop, a promo."
+ }
+}

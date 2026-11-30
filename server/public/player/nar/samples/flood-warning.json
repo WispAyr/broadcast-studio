@@ -1,0 +1,277 @@
+{
+ "_note": "MOCK WARNING DATA for previews only \u2014 not real. Same shape as xp:flood.watch.",
+ "evidence": {
+  "sepa": {
+   "level": "warning",
+   "word": "Flood Warning",
+   "meaning": "Flooding is expected. Act now.",
+   "items": [
+    {
+     "level": "warning",
+     "area": "Ayr to Troon",
+     "issued_ms": 22,
+     "message": "MOCK"
+    },
+    {
+     "level": "warning",
+     "area": "Low Green, Irvine",
+     "issued_ms": 9,
+     "message": "MOCK"
+    },
+    {
+     "level": "alert",
+     "area": "Ayrshire and Arran",
+     "issued_ms": 1460,
+     "message": "MOCK"
+    }
+   ],
+   "scotland": {
+    "warnings": 10,
+    "alerts": 13,
+    "severe": 0
+   }
+  },
+  "gauges": {
+   "rows": [
+    {
+     "id": "133111",
+     "river": "River Ayr",
+     "station": "Mainholm",
+     "lat": 55.461,
+     "lon": -4.592,
+     "level": 4.01,
+     "low": 0.3,
+     "high": 3.713,
+     "max_record": 5.254,
+     "frac": 1.08,
+     "state": "above",
+     "trend": "rising",
+     "reading_ms": 20
+    },
+    {
+     "id": "133060",
+     "river": "River Doon",
+     "station": "Auchendrane",
+     "lat": 55.409,
+     "lon": -4.627,
+     "level": 1.698,
+     "low": 0.599,
+     "high": 1.849,
+     "max_record": 2.338,
+     "frac": 0.879,
+     "state": "near-top",
+     "trend": "rising",
+     "reading_ms": 35
+    },
+    {
+     "id": "327231",
+     "river": "River Irvine",
+     "station": "Irvine Waterside",
+     "lat": 55.616,
+     "lon": -4.674,
+     "level": 2.243,
+     "low": 0.36,
+     "high": 2.412,
+     "max_record": 2.918,
+     "frac": 0.93,
+     "state": "near-top",
+     "trend": "rising",
+     "reading_ms": 20
+    },
+    {
+     "id": "133078",
+     "river": "Annick Water",
+     "station": "Dreghorn",
+     "lat": 55.611,
+     "lon": -4.619,
+     "level": 2.321,
+     "low": 0.353,
+     "high": 2.92,
+     "max_record": 3.327,
+     "frac": 0.767,
+     "state": "high",
+     "trend": "rising",
+     "reading_ms": 20
+    },
+    {
+     "id": "133096",
+     "river": "Cessnock Water",
+     "station": "Hoodston",
+     "lat": 55.601,
+     "lon": -4.428,
+     "level": 2.565,
+     "low": 0.184,
+     "high": 2.649,
+     "max_record": 3.715,
+     "frac": 0.966,
+     "state": "near-top",
+     "trend": "rising",
+     "reading_ms": 20
+    },
+    {
+     "id": "322555",
+     "river": "Kilmarnock Water",
+     "station": "Howard Park",
+     "lat": 55.604,
+     "lon": -4.499,
+     "level": 1.758,
+     "low": 0.239,
+     "high": 2.011,
+     "max_record": 3.063,
+     "frac": 0.857,
+     "state": "near-top",
+     "trend": "rising",
+     "reading_ms": 20
+    },
+    {
+     "id": "133101",
+     "river": "River Garnock",
+     "station": "Kilwinning",
+     "lat": 55.645,
+     "lon": -4.692,
+     "level": 1.307,
+     "low": 0.215,
+     "high": 1.874,
+     "max_record": 2.503,
+     "frac": 0.658,
+     "state": "high",
+     "trend": "rising",
+     "reading_ms": 20
+    },
+    {
+     "id": "133123",
+     "river": "Water of Girvan",
+     "station": "Robstone",
+     "lat": 55.258,
+     "lon": -4.807,
+     "level": 1.39,
+     "low": 0.18,
+     "high": 2.382,
+     "max_record": 3.065,
+     "frac": 0.55,
+     "state": "normal",
+     "trend": "rising",
+     "reading_ms": 20
+    }
+   ],
+   "near_top": [
+    "River Ayr at Mainholm",
+    "River Doon at Auchendrane",
+    "River Irvine at Irvine Waterside",
+    "Cessnock Water at Hoodston",
+    "Kilmarnock Water at Howard Park"
+   ],
+   "newest_reading_ms": 20,
+   "near_top_threshold": 0.85
+  },
+  "roads": {
+   "items": [
+    {
+     "kind": "flooding",
+     "road": "A77",
+     "text": "The A77 is closed southbound at Whitletts Roundabout due to flooding.",
+     "since_ms": 14,
+     "lat": 55.4757,
+     "lon": -4.5874
+    },
+    {
+     "kind": "flooding",
+     "road": "A78",
+     "text": "The A78 is restricted in both directions at Fairlie due to flooding.",
+     "since_ms": 61,
+     "lat": 55.7522,
+     "lon": -4.8556
+    },
+    {
+     "kind": "flooding",
+     "road": "A76",
+     "text": "The A76 is restricted in both directions at Afton Bridgend due to flooding.",
+     "since_ms": 108,
+     "lat": 55.3721,
+     "lon": -4.2005
+    },
+    {
+     "kind": "closure",
+     "road": "A71",
+     "text": "The A71 is closed eastbound at Irvine (Bank Street) due to flooding.",
+     "since_ms": 6,
+     "lat": 55.6151,
+     "lon": -4.664
+    }
+   ]
+  },
+  "cameras": {
+   "items": [
+    {
+     "id": "7_1038",
+     "name": "Whitletts (N)",
+     "image": "7_1038.jpg",
+     "lat": 55.4755,
+     "lon": -4.5867,
+     "why": "A77 flooding",
+     "km": 0.1
+    },
+    {
+     "id": "8_5918_cam2",
+     "name": "Sharphill East",
+     "image": "8_5918_cam2.jpg",
+     "lat": 55.6554,
+     "lon": -4.7742,
+     "why": "A78 flooding",
+     "km": 11.6
+    },
+    {
+     "id": "4_3797_cam2",
+     "name": "Blackwood East",
+     "image": "4_3797_cam2.jpg",
+     "lat": 55.394,
+     "lon": -4.143,
+     "why": "A76 flooding",
+     "km": 4.3
+    },
+    {
+     "id": "4_734_cam1",
+     "name": "Dutchhouse North",
+     "image": "4_734_cam1.jpg",
+     "lat": 55.531,
+     "lon": -4.582,
+     "why": "River Ayr above usual",
+     "km": 6.2
+    },
+    {
+     "id": "7_129",
+     "name": "Meiklewood",
+     "image": "7_129.jpg",
+     "lat": 55.649,
+     "lon": -4.452,
+     "why": "Trunk road",
+     "km": null
+    },
+    {
+     "id": "7_128",
+     "name": "Fenwick",
+     "image": "7_128.jpg",
+     "lat": 55.663,
+     "lon": -4.447,
+     "why": "Trunk road",
+     "km": null
+    }
+   ],
+   "ayrshire_total": 15
+  },
+  "join": true,
+  "jump": true,
+  "jump_reason": "Flood Warning: Ayr to Troon, Low Green, Irvine",
+  "text": {
+   "status": "Flood Warnings",
+   "areas": "Ayr to Troon \u00b7 Low Green, Irvine",
+   "meaning": "Flooding is expected. Act now.",
+   "gauges": "Ayr above usual \u00b7 Irvine near top",
+   "roads": "A77 flooding \u00b7 A78 flooding \u00b7 A76 flooding \u00b7 A71 closed"
+  }
+ },
+ "travel": {
+  "ferries": "All Arran sailings cancelled for the rest of today",
+  "rail": "Ayr\u2013Glasgow line closed between Prestwick and Troon: flooding"
+ }
+}

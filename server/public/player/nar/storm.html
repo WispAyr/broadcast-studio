@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Ayrshire Storm Watch</title>
+<link rel="stylesheet" href="css/nar.css">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+  /* Ayrshire Storm Watch (v3b). FIGURES come only through Crosspoint: the right-hand tiles are empty frames and Broadcast
+     Studio draws the bound xp:storm.* / xp:travel.* values into them from the layout's top layer (48x48 grid, 40 x 22.5 px
+     cells, see build_v3b.py). The MAP is a visual layer: NAR-styled basemap, Ayrshire towns, ferry routes, range rings
+     from Ayr, plus the live strike positions the storm.wispayr.online map itself draws (storm-impact engine, read-only,
+     CORS *) and RainViewer radar. ?sample=1 draws a labelled simulated storm for previews. */
+  .bg.deep .band { opacity: .7; }
+  .hd { position: absolute; left: 40px; right: 40px; top: 34px; height: 150px; display: flex; align-items: center; gap: 34px; }
+  .hd img { height: 64px; }
+  .hd .vr { width: 4px; height: 92px; background: var(--accent); transform: skewX(-15deg); }
+  .hd h1 { margin: 0; font: italic 700 80px/1 var(--display); letter-spacing: .01em; white-space: nowrap; }
+  .hd .sub { font: 700 24px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: var(--ink-2); margin-top: 10px; }
+  .clocks { margin-left: auto; display: flex; gap: 20px; align-items: stretch; }
+  .ck { background: var(--navy-glass); border-top: 5px solid var(--aqua); padding: 14px 26px 16px; min-width: 300px; }
+  .ck.uk { border-top-color: var(--accent); }
+  .ck .lbl { display: flex; justify-content: space-between; gap: 20px; }
+  .ck .tm { margin-top: 8px; font: 700 78px/1 var(--body); font-variant-numeric: tabular-nums; }
+  .ck .tm small { font-size: 46px; color: var(--aqua); margin-left: 4px; }
+  .ck.uk .tm small { color: var(--accent); }
+  .ck .src { margin: 0; padding: 3px 10px 5px; font-size: 15px; }
+  .tile { position: absolute; background: var(--navy-glass); border-top: 5px solid var(--accent); }
+  .tile .th { display: flex; align-items: center; gap: 16px; padding: 16px 22px 0; }
+  .tile .tag { font-size: 23px; }
+  .tile .via { margin-left: auto; font: 700 17px/1 var(--body); letter-spacing: .2em; color: var(--ink-3); text-transform: uppercase; }
+  .tile::after { content: ''; position: absolute; right: 0; bottom: 0; width: 120px; height: 10px; background: var(--accent); opacity: .5;
+    clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); }
+  .unit { position: absolute; font: 700 19px/1.1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); }
+  /* map: cols 1-28, rows 9-39 */
+  .mapw { position: absolute; left: 40px; top: 202.5px; width: 1120px; height: 697.5px; background: #0b0a24; border-top: 5px solid var(--aqua); overflow: hidden; }
+  #map { position: absolute; inset: 0; background: #0b0a24; }
+  #map .leaflet-tile-pane { filter: sepia(1) hue-rotate(208deg) saturate(2.4) brightness(.78) contrast(1.35); }
+  .mapw::before { content: ''; position: absolute; inset: 0; z-index: 450; pointer-events: none;
+    background: radial-gradient(ellipse at 55% 50%, transparent 55%, rgba(12,11,34,.75) 100%), linear-gradient(180deg, rgba(12,11,34,.55), transparent 18%, transparent 82%, rgba(12,11,34,.7)); }
+  .mtag { position: absolute; z-index: 500; left: 22px; top: 18px; display: flex; gap: 14px; align-items: center; }
+  .mtag .via { font: 700 17px/1 var(--body); letter-spacing: .2em; color: var(--ink-2); text-transform: uppercase; }
+  .legend { position: absolute; z-index: 500; left: 22px; bottom: 16px; display: flex; gap: 22px; align-items: center;
+    font: 700 16px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+  .legend .ring { width: 18px; height: 18px; border: 2px dashed var(--accent); background: none; }
+  .legend .attr { margin-left: 10px; color: var(--ink-3); font-size: 13px; letter-spacing: .1em; }
+  .legend .fer { width: 22px; height: 0; border-radius: 0; border-top: 3px dashed var(--aqua); vertical-align: 3px; }
+  .sample { position: absolute; z-index: 600; right: 18px; top: 16px; padding: 6px 14px 8px; background: #FAA61A; color: #151435;
+    font: 800 18px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; display: none; }
+  body.sample-on .sample { display: block; }
+  .town { font: 700 19px/1 var(--body); color: #fff; text-shadow: 0 2px 6px #0c0b22, 0 0 2px #0c0b22; white-space: nowrap; letter-spacing: .04em; }
+  .town.ayr { font-size: 24px; color: var(--accent); }
+  .ringlbl { font: 700 15px/1 var(--body); color: var(--accent); letter-spacing: .14em; text-shadow: 0 1px 4px #0c0b22; white-space: nowrap; }
+  .leaflet-container { font-family: var(--body); }
+  .leaflet-div-icon { background: none; border: 0; }
+  @keyframes pulse { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+  .bolt { position: relative; }
+  .bolt i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; animation: pulse 1.8s ease-out infinite; }
+  /* right column: cols 30-47 */
+  .tr { left: 1200px; width: 680px; }
+  .t1 { top: 202.5px; height: 180px; border-top-color: var(--accent); }
+  .t2 { top: 405px; height: 157.5px; border-top-color: var(--aqua); }
+  .t3 { top: 585px; height: 135px; border-top-color: var(--aqua); }
+  .t4 { top: 742.5px; height: 157.5px; }
+  /* v7 hosted: right of the host's LED dial column. Figures column x 740-1280 next to the dial, map on the right
+     (x 1300-1880); the xp values follow (N.xpMap). */
+  .hosted .tr { left: 740px; width: 540px; }
+  .hosted .mapw { left: 1300px; width: 580px; }
+  .hosted .tile .via { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; letter-spacing: .14em; }
+  .hosted .t3 .unit { left: 159px !important; }
+  .hosted .mtag .via { display: none; }
+  .hosted .sample { top: 70px; }
+  .hosted .legend { right: 18px; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; letter-spacing: .1em; }
+  .hosted .legend .attr { margin-left: 0; flex-basis: 100%; }
+  .hosted .hd h1 { font-size: 76px; }
+  .air { position: absolute; left: 40px; width: 1840px; top: 922.5px; height: 112.5px; background: var(--navy-glass); border-top: 5px solid var(--red);
+    display: flex; align-items: center; gap: 26px; padding: 0 24px; overflow: hidden; }
+  .air .show { flex: 1; min-width: 0; font: italic 700 46px/1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .air .show .light { font: 300 38px/1 var(--body); font-style: normal; color: var(--ink-2); }
+  .air .lst { font: 700 26px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+</style></head>
+<body>
+<div class="bg deep a fade"><div class="band b1"></div><div class="band b4"></div><div class="band b2"></div><div class="band b3"></div><div class="grain"></div></div>
+<div class="hd a wipe" style="--d:.2s">
+  <img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio"><span class="vr"></span>
+  <div><h1>Storm Watch</h1><div class="sub">Ayrshire &middot; live through Crosspoint</div></div>
+  <div class="clocks">
+    <div class="ck"><div class="lbl"><span>UTC</span><span class="src"><b></b><span>Local</span></span></div><div class="tm"><span id="u">--:--</span><small id="us">--</small></div></div>
+    <div class="ck uk"><div class="lbl"><span>UK local</span><span id="zone"></span></div><div class="tm"><span id="l">--:--</span><small id="ls">--</small></div></div>
+  </div>
+</div>
+<div class="mapw a wipe" style="--d:.3s">
+  <div id="map"></div>
+  <div class="mtag"><span class="tag pg aqua">Ayrshire &amp; Arran</span><span class="via">Lightning &middot; radar &middot; ferry routes</span></div>
+  <div class="sample">Sample data &middot; simulated storm, not live</div>
+  <div class="legend"><span><i style="background:#ffffff"></i>Strike &lt; 5 min</span><span><i style="background:var(--accent)"></i>&lt; 15 min</span><span><i style="background:#8a7fb5"></i>&lt; 30 min</span>
+    <span><i class="ring"></i>15 &middot; 50 km from Ayr</span><span><i class="fer"></i>CalMac</span><span class="attr">Basemap &copy; Esri &middot; radar RainViewer</span></div>
+</div>
+<!-- Native xp:* modules on the layout's top layer (build_v3b.py) -->
+<div class="tile tr t1 a wipe" style="--d:.38s"><div class="th"><span class="tag pg">Status</span><span class="via">storm.wispayr.online &middot; via Crosspoint</span></div></div>
+<div class="tile tr t2 a wipe" style="--d:.44s"><div class="th"><span class="tag pg aqua">Lightning</span><span class="via">Nearest strike &middot; trend</span></div>
+  <span class="unit" style="left:22px;top:128px">15 min &middot; 100 km</span></div>
+<div class="tile tr t3 a wipe" style="--d:.5s"><div class="th"><span class="tag pg aqua">Wind</span><span class="via">Prestwick &middot; Ayrshire coast</span></div>
+  <span class="unit" style="left:200px;top:108px">mph</span></div>
+<div class="tile tr t4 a wipe" style="--d:.56s"><div class="th"><span class="tag pg">Impacts</span><span class="via">Met Office &middot; CalMac &middot; Traffic Scotland</span></div></div>
+<div class="air a wipe" style="--d:.8s"><span class="tag pg red live"><span class="dot"></span>On air</span><div class="show" id="show">Now Ayrshire Radio</div><span class="lst">DAB &middot; NAR App &middot; <span style="text-transform:none">nowayrshireradio.co.uk</span></span></div>
+<script src="js/nar.js"></script>
+<script src="lib/leaflet.js"></script>
+<script>
+  if (NAR.hosted) NAR.xpMap = function (r) { var a = 540 / 680; return { x: 740 + (r.x - 1200) * a, w: r.w * a, f: .92 }; };
+  var el = NAR.el, esc = NAR.esc, SAMPLE = NAR.q.get('sample') === '1';
+  if (SAMPLE) document.body.classList.add('sample-on');
+  NAR.onSecond(function (t, w) {
+    var d = new Date(t);
+    el('u').textContent = NAR.pad(d.getUTCHours()) + ':' + NAR.pad(d.getUTCMinutes()); el('us').textContent = NAR.pad(d.getUTCSeconds());
+    el('l').textContent = NAR.pad(w.h) + ':' + NAR.pad(w.mi); el('ls').textContent = NAR.pad(w.s);
+    var offH = Math.round(((w.h - d.getUTCHours() + 24) % 24)); el('zone').textContent = offH ? 'BST' : 'GMT';
+  });
+  var last = '';
+  NAR.nowplaying(function (np) {
+    var oa = np && np.onAir, s = NAR.show(oa && oa.title), k = s.name + '|' + s.host;
+    if (k === last) return; last = k;
+    el('show').innerHTML = oa ? esc(s.name) + (s.host ? ' <span class="light">with ' + esc(s.host) + '</span>' : '') : 'Now Ayrshire Radio <span class="light">Made in Ayrshire… for Ayrshire</span>';
+  });
+
+  // ---------- map (visual layer) ----------
+  var AYR = [55.4586, -4.6292];
+  var map = L.map('map', { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+    boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0.1, fadeAnimation: false });
+  map.fitBounds(NAR.hosted ? [[55.2, -5.45], [55.82, -4.25]] : [[55.12, -5.55], [55.88, -4.05]]);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 14 }).addTo(map);
+  var radar = L.layerGroup().addTo(map);
+  function loadRadar() {
+    fetch('https://api.rainviewer.com/public/weather-maps.json').then(function (r) { return r.json(); }).then(function (d) {
+      var f = d && d.radar && d.radar.past && d.radar.past[d.radar.past.length - 1]; if (!f) return;
+      radar.clearLayers();
+      L.tileLayer(d.host + f.path + '/256/{z}/{x}/{y}/4/1_1.png', { opacity: .62, maxNativeZoom: 7, maxZoom: 14 }).addTo(radar);
+    }).catch(function () {});
+  }
+  loadRadar(); setInterval(loadRadar, 5 * 60000);
+  [15, 50].forEach(function (km) {
+    L.circle(AYR, { radius: km * 1000, color: '#FAA61A', weight: 2, dashArray: '6 8', fill: false, opacity: .85, className: 'acc-ring' }).addTo(map);
+    var p = [AYR[0] + km / 111.2, AYR[1]];
+    L.marker(p, { icon: L.divIcon({ className: '', html: '<span class="ringlbl">' + km + ' km</span>', iconSize: [60, 16], iconAnchor: [-6, 8] }) }).addTo(map);
+  });
+  var FERRY = [[[55.640, -4.822], [55.577, -5.139]], [[55.795, -4.871], [55.786, -4.905]], [[55.705, -5.293], [55.751, -5.398]], [[55.546, -4.684], [55.577, -5.139]]];
+  FERRY.forEach(function (l) { L.polyline(l, { color: '#7AC4D3', weight: 3, dashArray: '2 9', opacity: .9 }).addTo(map); });
+  var TOWNS = [['Ayr', 55.4586, -4.6292, 1], ['Prestwick', 55.4956, -4.6142], ['Troon', 55.5434, -4.6614], ['Irvine', 55.6116, -4.6696], ['Kilmarnock', 55.6111, -4.4957],
+    ['Ardrossan', 55.64, -4.8126], ['Largs', 55.7946, -4.8686], ['Girvan', 55.2436, -4.8574], ['Maybole', 55.3543, -4.6815], ['Cumnock', 55.4527, -4.2642],
+    ['Brodick', 55.576, -5.15], ['Lochranza', 55.705, -5.293], ['Millport', 55.755, -4.927], ['Dalmellington', 55.3229, -4.4017]];
+  TOWNS.forEach(function (t) {
+    L.circleMarker([t[1], t[2]], { radius: t[3] ? 7 : 4.5, color: '#0c0b22', weight: 2, fillColor: t[3] ? '#FAA61A' : '#ffffff', fillOpacity: 1 }).addTo(map);
+    L.marker([t[1], t[2]], { icon: L.divIcon({ className: '', html: '<span class="town' + (t[3] ? ' ayr' : '') + '">' + t[0] + '</span>', iconSize: [160, 20], iconAnchor: [-10, 10] }) }).addTo(map);
+  });
+  var strikes = L.layerGroup().addTo(map), cells = L.layerGroup().addTo(map);
+  function draw(ls, cs) {
+    strikes.clearLayers(); cells.clearLayers();
+    var b = map.getBounds().pad(.05);
+    (cs || []).forEach(function (c) {
+      if (c && c.lat != null && b.contains([c.lat, c.lon])) L.circle([c.lat, c.lon], { radius: (c.r_km || 8) * 1000, color: '#ED1B2F', weight: 2, fillColor: '#ED1B2F', fillOpacity: .12 }).addTo(cells);
+    });
+    (ls || []).forEach(function (s) {
+      var la = s[0], lo = s[1], age = s[2]; if (age == null || age > 30 || !b.contains([la, lo])) return;
+      var col = age < 5 ? '#ffffff' : age < 15 ? '#FAA61A' : '#8a7fb5';
+      L.circleMarker([la, lo], { radius: age < 5 ? 6 : 4.5, stroke: false, fillColor: col, fillOpacity: .95 }).addTo(strikes);
+      if (age < 2) L.marker([la, lo], { icon: L.divIcon({ className: '', html: '<span class="bolt"><i></i></span>', iconSize: [0, 0] }) }).addTo(strikes);
+    });
+  }
+  function sampleStorm() {
+    var out = [], c = [55.30, -5.28]; // simulated cell in the Firth of Clyde, west of Girvan, tracking NE
+    for (var i = 0; i < 70; i++) { var a = (i * 137.5) % 360 * Math.PI / 180, r = Math.sqrt(i / 70) * 0.13, age = (i * 7) % 30;
+      out.push([c[0] + r * Math.cos(a) * .6 + age * -.002, c[1] + r * Math.sin(a) + age * -.004, age]); }
+    return { strikes: out, cells: [{ lat: 55.31, lon: -5.25, r_km: 11 }] };
+  }
+  function loadStrikes() {
+    if (SAMPLE) { var s = sampleStorm(); draw(s.strikes, s.cells); return; }
+    fetch('https://storm.wispayr.online/api/room/storm/impact').then(function (r) { return r.json(); }).then(function (d) {
+      var lg = d && d.layers && d.layers.lightning || {};
+      var cs = (lg.cells || []).map(function (c) { return { lat: c.lat != null ? c.lat : c.centroid && c.centroid.lat, lon: c.lon != null ? c.lon : c.centroid && c.centroid.lon, r_km: 8 }; });
+      draw(lg.strikes, cs);
+    }).catch(function () {});
+  }
+  loadStrikes(); setInterval(loadStrikes, 60000);
+</script>
+</body></html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Studio Status Board</title>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* v5 studio screen (10 Oct 2026): neutral dark ops board; colour only for state. Every value comes through Crosspoint
+     (bs-vars xp:*). Nothing is inferred: no channel = no tile (there is no stream/encoder channel, so none is shown);
+     a source that is known-absent (mic box) says "not fitted". */
+  body { background: #0d0e12 !important; }
+  .hd { position: absolute; left: 40px; right: 40px; top: 28px; height: 96px; display: flex; align-items: center; gap: 26px; }
+  .hd img { height: 44px; opacity: .9; } .hd .vr { width: 2px; height: 60px; background: #3a3d48; }
+  .hd h1 { margin: 0; font: 700 50px/1 var(--body); letter-spacing: .02em; }
+  .hd .sub { font: 700 20px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: #8a8f9c; margin-top: 8px; }
+  .hd .tm { margin-left: auto; font: 700 76px/1 var(--body); font-variant-numeric: tabular-nums; }
+  .hd .tm small { font-size: 44px; color: #8a8f9c; margin-left: 4px; }
+  .grid { position: absolute; left: 40px; right: 40px; top: 146px; bottom: 40px; display: grid; gap: 20px;
+    grid-template-columns: 1fr 1fr 1fr 1.25fr; grid-template-rows: 1fr 1fr 1fr; }
+  .t { background: #171920; border: 1px solid #262934; border-left: 10px solid #3a3d48; padding: 22px 26px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .t .k { font: 700 22px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: #8a8f9c; }
+  .t .v { font: 800 78px/1 var(--body); margin-top: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t .d { font: 600 28px/1.25 var(--body); color: #aab0bd; margin-top: auto; }
+  .t .d b { color: #e8eaf0; font-weight: 700; }
+  .ok { border-left-color: #2fbf71; } .ok .v { color: #2fbf71; }
+  .warn { border-left-color: #f2a51a; } .warn .v { color: #f2a51a; }
+  .bad { border-left-color: #ff4d5e; } .bad .v { color: #ff4d5e; }
+  .tally { border-left-color: #ff2a3d; background: #3a0d12; } .tally .v { color: #fff; } .tally .k { color: #ffb3ba; }
+  .off .v, .na .v { color: #8a8f9c; }
+  .feeds { grid-column: 4; grid-row: 1 / span 3; }
+  .feeds table { width: 100%; border-collapse: collapse; margin-top: 14px; font: 600 28px/1 var(--body); }
+  .feeds td { padding: 12px 0; border-bottom: 1px solid #262934; white-space: nowrap; }
+  .feeds td.s { text-align: right; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: 22px; }
+  .feeds td.a { text-align: right; color: #8a8f9c; font-size: 22px; width: 110px; font-variant-numeric: tabular-nums; }
+  .feeds i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #4a4e5a; margin-right: 14px; vertical-align: 2px; }
+  .feeds .live i { background: #2fbf71; } .feeds .live td.s { color: #2fbf71; }
+  .feeds .stale i { background: #f2a51a; } .feeds .stale td.s { color: #f2a51a; }
+  .feeds .none td.s { color: #6c7180; }
+  .scn { margin-top: 18px; font: 600 22px/1.35 var(--body); color: #aab0bd; }
+  .scn .k2 { font: 700 18px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: #8a8f9c; margin-bottom: 8px; }
+  .scn b { color: #e8eaf0; } .scn .dr { color: #f2a51a; font-weight: 800; letter-spacing: .1em; font-size: 17px; }
+  .feeds .foot { margin-top: auto; font: 600 22px/1.3 var(--body); color: #8a8f9c; }
+  .wide { grid-column: span 2; }
+  .sample { position: absolute; left: 50%; transform: translateX(-50%); top: 108px; background: #FAA61A; color: #151435; font: 800 22px/1 var(--body); letter-spacing: .2em; padding: 6px 14px; display: none; z-index: 3; }
+  body.is-sample .sample { display: block; }
+  .bg { display: none; }
+  /* v7 hosted: right of the host's LED dial column; 2 + 1 columns (feeds full height on the right) */
+  .hosted .grid { left: 740px; gap: 16px; grid-template-columns: 1fr 1fr 1.32fr; grid-template-rows: repeat(4, 1fr); }
+  .hosted .feeds { grid-column: 3; grid-row: 1 / span 4; }
+  .hosted .wide { grid-column: auto; }
+  .hosted .t { padding: 16px 22px; border-left-width: 8px; } .hosted .t .k { font-size: 19px; letter-spacing: .2em; }
+  .hosted .t .v { font-size: 58px; margin-top: 10px; } .hosted .t .d { font-size: 21px; line-height: 1.2; max-height: 3.6em; overflow: hidden; }
+  .hosted .feeds table { font-size: 24px; margin-top: 8px; } .hosted .feeds td { padding: 10px 0; } .hosted .feeds td.s, .hosted .feeds td.a { font-size: 19px; } .hosted .feeds td.a { width: 76px; }
+  .hosted .scn { font-size: 19px; margin-top: 12px; } .hosted .feeds .foot { font-size: 18px; }
+  .hosted .sample { left: 1310px; }
+</style></head>
+<body>
+<div class="hd">
+  <img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio"><span class="vr"></span>
+  <div><h1>Studio status</h1><div class="sub">Now Ayrshire Radio &middot; through Crosspoint</div></div>
+  <div class="tm"><span id="l">--:--</span><small id="ls">--</small></div>
+</div>
+<div class="sample">SAMPLE DATA</div>
+<div class="grid">
+  <div class="t" id="t-air"><div class="k">Tally</div><div class="v" id="v-air">—</div><div class="d" id="d-air"></div></div>
+  <div class="t" id="t-mic"><div class="k">Mic live</div><div class="v" id="v-mic">—</div><div class="d" id="d-mic"></div></div>
+  <div class="t" id="t-my"><div class="k">Myriad feed</div><div class="v" id="v-my">—</div><div class="d" id="d-my"></div></div>
+  <div class="t" id="t-clk"><div class="k">Studio clock</div><div class="v" id="v-clk">—</div><div class="d" id="d-clk"></div></div>
+  <div class="t" id="t-brk"><div class="k">Break</div><div class="v" id="v-brk">—</div><div class="d" id="d-brk"></div></div>
+  <div class="t" id="t-bsv"><div class="k">bs-vars bridge</div><div class="v" id="v-bsv">—</div><div class="d" id="d-bsv"></div></div>
+  <div class="t" id="t-storm"><div class="k">Storm watch</div><div class="v" id="v-storm">—</div><div class="d" id="d-storm"></div></div>
+  <div class="t wide" id="t-wx"><div class="k">Met Office warnings · Ayrshire</div><div class="v" id="v-wx">—</div><div class="d" id="d-wx"></div></div>
+  <div class="t feeds"><div class="k">Crosspoint sources</div><table id="feeds"></table><div class="scn" id="scn"></div><div class="foot">Live = Crosspoint heartbeat current (bs-vars liveness). Time = last change seen by this screen.</div></div>
+</div>
+<script src="js/nar.js"></script>
+<script>
+  var el = NAR.el, esc = NAR.esc;
+  function x(id) { return NAR.xpv[id] || null; }
+  function lv(id) { var v = x(id); return v && v.liveness === 'live' ? v.value : null; }
+  function set(k, cls, v, d) { var t = el('t-' + k), c = 't' + (k === 'wx' ? ' wide' : '') + (cls ? ' ' + cls : ''); if (t.className !== c) t.className = c; el('v-' + k).textContent = v; el('d-' + k).innerHTML = d || ''; }
+  function ago(ms) { var s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'; }
+  var FEEDS = [['Myriad now playing', 'xp:myriad.nowplaying'], ['Myriad break', 'xp:myriad.break'], ['On-air tally', 'xp:studio.onair'], ['Mic live', 'xp:desk.mic-live'],
+    ['Studio clock', 'xp:studio.clock'], ['Roads', 'xp:feed.roads'], ['Rail', 'xp:feed.rail'], ['Ferries', 'xp:feed.ferries'], ['Buses', 'xp:feed.bus'],
+    ['Met Office warnings', 'xp:feed.warnings'], ['Storm watch', 'xp:feed.storm'], ['Dispatch', 'xp:dispatch.health']];
+  function render() {
+    // tally
+    var oa = lv('xp:studio.onair');
+    if (!oa || oa.available === false) set('air', 'na', 'Unknown', 'No live on-air tally from Crosspoint.');
+    else if (oa.onAir === true) set('air', 'tally', 'ON AIR', esc(oa.mode || '') + (oa.confidence ? ' · basis <b>' + esc(oa.confidence) + '</b>' : ''));
+    else if (oa.onAir === false) set('air', 'off', 'Off air', esc(oa.mode || ''));
+    else set('air', 'na', 'Unknown', 'Tally present but on/off not reported.');
+    // mic: honest "not fitted" when the source says there is no mic source
+    var mic = x('xp:desk.mic-live'), micv = lv('xp:desk.mic-live'), noMic = oa && Array.isArray(oa.reasons) && oa.reasons.some(function (r) { return /no mic source/i.test(r); });
+    if (micv === true || (micv && micv.micLive === true)) set('mic', 'bad', 'MIC LIVE', 'Desk mic open.');
+    else if (micv === false || (micv && micv.micLive === false)) set('mic', 'ok', 'Mics closed', '');
+    else if (noMic || (oa && oa.micLive == null)) set('mic', 'na', 'Not fitted', 'No mic-live source on the desk yet (Crosspoint reports <b>no mic source</b>).');
+    else set('mic', 'na', 'No data', mic ? 'desk.mic-live ' + esc(mic.liveness) : 'desk.mic-live not received.');
+    // Myriad
+    var np = x('xp:myriad.nowplaying');
+    if (!np) set('my', 'bad', 'No data', 'xp:myriad.nowplaying not received.');
+    else if (np.liveness !== 'live') set('my', 'warn', 'Stale', 'Last change ' + ago(np.at) + ' ago.');
+    else { var c = np.value && np.value.current; set('my', 'ok', 'Live', c && c.title ? '<b>' + esc(c.type || '') + '</b> · ' + esc(c.title) : 'No current item (live link / between items).'); }
+    // break
+    var br = lv('xp:myriad.break');
+    if (!br) set('brk', 'na', 'No data', '');
+    else if (br.state === 'in') set('brk', 'warn', 'In break', (br.adverts ? br.adverts + ' adverts · ' : '') + (typeof br.breakEndsAtMs === 'number' ? 'ends ' + NAR.hhmm(br.breakEndsAtMs) : 'end time not known'));
+    else if (br.state === 'coming') set('brk', 'warn', 'Break next', typeof br.breakAtMs === 'number' ? 'at ' + NAR.hhmm(br.breakAtMs) : 'advert cued next');
+    else set('brk', 'ok', 'Clear', br.lastBreak && br.lastBreak.adverts ? 'Last break: ' + br.lastBreak.adverts + ' adverts' : '');
+    // clock
+    var ck = lv('xp:studio.clock'), src = NAR.clockSource();
+    if (src === 'xp' && ck) {
+      var off = ck.bsOffsetMs, ok = Math.abs(off) <= 1000, rc = ck.refClock || {};
+      set('clk', ok ? 'ok' : 'warn', 'XP sync', 'Ref <b>' + esc(ck.ref || '?') + '</b> (' + esc(ck.basis || '?') + (ck.exact ? '' : ', approx.') + ') · offset <b>' + (off > 0 ? '+' : '') + off + ' ms</b> · ref clock ' + esc(rc.level || '?') + (rc.synced ? ', synced' : ''));
+    } else set('clk', 'warn', src === 'server' ? 'Server' : 'Local', 'Crosspoint studio time not available; using ' + (src === 'server' ? 'Broadcast Studio server' : 'this PC\'s') + ' clock.');
+    // bs-vars: values arriving at all?
+    var lastAt = 0, n = 0; Object.keys(NAR.xpv).forEach(function (k) { n++; if (NAR.xpv[k].at > lastAt) lastAt = NAR.xpv[k].at; });
+    if (!n) set('bsv', 'bad', 'No values', 'No xp:* variables reached this screen.');
+    else set('bsv', Date.now() - lastAt < 120000 ? 'ok' : 'warn', Date.now() - lastAt < 120000 ? 'Flowing' : 'Quiet', n + ' xp variables · last change ' + ago(lastAt) + ' ago');
+    // storm + warnings
+    var sst = lv('xp:storm.state'), sts = lv('xp:storm.status'), band = lv('xp:storm.band');
+    var fs = x('xp:feed.storm');
+    if (!fs || fs.liveness !== 'live') set('storm', 'warn', fs ? 'Stale' : 'No data', '');
+    else set('storm', band === 'red' ? 'bad' : band === 'amber' || sst === 'watch' ? 'warn' : sst === 'ok' ? 'ok' : 'warn', sts || sst || '—', esc(lv('xp:storm.lightning') || ''));
+    var ws = lv('xp:weather.warnings.state'), wh = lv('xp:weather.warnings.headline'), fw = x('xp:feed.warnings');
+    if (!fw || fw.liveness !== 'live') set('wx', 'warn', fw ? 'Stale' : 'No data', '');
+    else set('wx', ws === 'red' ? 'bad' : ws === 'amber' || ws === 'yellow' ? 'warn' : ws === 'none' ? 'ok' : '', ws === 'none' ? 'None' : String(ws || '—').toUpperCase(), esc(wh || ''));
+    // feeds
+    el('feeds').innerHTML = FEEDS.map(function (f) {
+      var v = x(f[1]), st = !v ? 'none' : v.liveness === 'live' ? 'live' : 'stale';
+      return '<tr class="' + st + '"><td><i></i>' + f[0] + '</td><td class="s">' + (st === 'none' ? 'no data' : st) + '</td><td class="a">' + (v ? NAR.hhmm(v.at) : '') + '</td></tr>';
+    }).join('');
+  }
+  NAR.onSecond(function (t, w) { el('l').textContent = NAR.pad(w.h) + ':' + NAR.pad(w.mi); el('ls').textContent = NAR.pad(w.s); render(); });
+  if (NAR.q.get('sample')) document.body.classList.add('is-sample');
+  // v6 scene hosts: latest decision per studio screen (GET /api/nar-scene-log; absent = nothing shown)
+  function scenes() {
+    fetch('/api/nar-scene-log', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var last = {}; (j && j.entries || []).forEach(function (e) { last[e.screen] = e; });
+      var NM = { presenter: 'Display 1', info: 'Display 2' };
+      var h = Object.keys(last).map(function (k) { var e = last[k];
+        return '<div>' + NM[k] + ': <span class="dr">' + esc(e.mode).toUpperCase() + '</span> showing <b>' + esc(e.scene) + '</b>' + (e.would && e.would !== e.scene ? ' · would show <b>' + esc(e.would) + '</b>' : '') + ' <span style="color:#6c7180">' + NAR.hhmm(e.t) + ' · ' + esc(e.reason) + '</span></div>'; }).join('');
+      el('scn').innerHTML = h ? '<div class="k2">Scene switcher</div>' + h : '';
+    }).catch(function () {});
+  }
+  scenes(); setInterval(scenes, 10000);
+</script>
+</body></html>

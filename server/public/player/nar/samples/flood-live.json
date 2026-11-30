@@ -1,0 +1,247 @@
+{
+ "_note": "SAMPLE: shape of xp:flood.watch (siphon flood_ayrshire evidence) from live data 30 Nov 2026 ~10:40 GMT. *_ms values here are minutes before now (flood.js re-bases them).",
+ "evidence": {
+  "sepa": {
+   "level": "alert",
+   "word": "Flood Alert",
+   "meaning": "Flooding is possible. Be prepared.",
+   "items": [
+    {
+     "level": "alert",
+     "area": "Ayrshire and Arran",
+     "issued_ms": 1460,
+     "message": "A Flood Alert has been issued for Ayrshire and Arran. Heavy and persistent rainfall has been forecast which will lead to a risk of flooding from rivers and surface water areas during Monday and Tuesday. Ground conditions remain saturated from recent rainfall which will cause rivers to respond during Monday morning through to Tuesday. Impacts could include flooding of roads, properties and disrupti"
+    }
+   ],
+   "scotland": {
+    "warnings": 10,
+    "alerts": 13,
+    "severe": 0
+   }
+  },
+  "gauges": {
+   "rows": [
+    {
+     "id": "133111",
+     "river": "River Ayr",
+     "station": "Mainholm",
+     "lat": 55.461,
+     "lon": -4.592,
+     "level": 2.113,
+     "low": 0.3,
+     "high": 3.713,
+     "max_record": 5.254,
+     "frac": 0.531,
+     "state": "normal",
+     "trend": "rising",
+     "reading_ms": 25
+    },
+    {
+     "id": "133060",
+     "river": "River Doon",
+     "station": "Auchendrane",
+     "lat": 55.409,
+     "lon": -4.627,
+     "level": 1.698,
+     "low": 0.599,
+     "high": 1.849,
+     "max_record": 2.338,
+     "frac": 0.879,
+     "state": "near-top",
+     "trend": "rising",
+     "reading_ms": 40
+    },
+    {
+     "id": "327231",
+     "river": "River Irvine",
+     "station": "Irvine Waterside",
+     "lat": 55.616,
+     "lon": -4.674,
+     "level": 1.708,
+     "low": 0.36,
+     "high": 2.412,
+     "max_record": 2.918,
+     "frac": 0.657,
+     "state": "high",
+     "trend": "rising",
+     "reading_ms": 25
+    },
+    {
+     "id": "133078",
+     "river": "Annick Water",
+     "station": "Dreghorn",
+     "lat": 55.611,
+     "lon": -4.619,
+     "level": 2.321,
+     "low": 0.353,
+     "high": 2.92,
+     "max_record": 3.327,
+     "frac": 0.767,
+     "state": "high",
+     "trend": "rising",
+     "reading_ms": 25
+    },
+    {
+     "id": "133096",
+     "river": "Cessnock Water",
+     "station": "Hoodston",
+     "lat": 55.601,
+     "lon": -4.428,
+     "level": 2.565,
+     "low": 0.184,
+     "high": 2.649,
+     "max_record": 3.715,
+     "frac": 0.966,
+     "state": "near-top",
+     "trend": "rising",
+     "reading_ms": 25
+    },
+    {
+     "id": "322555",
+     "river": "Kilmarnock Water",
+     "station": "Howard Park",
+     "lat": 55.604,
+     "lon": -4.499,
+     "level": 1.758,
+     "low": 0.239,
+     "high": 2.011,
+     "max_record": 3.063,
+     "frac": 0.857,
+     "state": "near-top",
+     "trend": "rising",
+     "reading_ms": 25
+    },
+    {
+     "id": "133101",
+     "river": "River Garnock",
+     "station": "Kilwinning",
+     "lat": 55.645,
+     "lon": -4.692,
+     "level": 1.307,
+     "low": 0.215,
+     "high": 1.874,
+     "max_record": 2.503,
+     "frac": 0.658,
+     "state": "high",
+     "trend": "rising",
+     "reading_ms": 25
+    },
+    {
+     "id": "133123",
+     "river": "Water of Girvan",
+     "station": "Robstone",
+     "lat": 55.258,
+     "lon": -4.807,
+     "level": 1.39,
+     "low": 0.18,
+     "high": 2.382,
+     "max_record": 3.065,
+     "frac": 0.55,
+     "state": "normal",
+     "trend": "rising",
+     "reading_ms": 25
+    }
+   ],
+   "near_top": [
+    "River Doon at Auchendrane",
+    "Cessnock Water at Hoodston",
+    "Kilmarnock Water at Howard Park"
+   ],
+   "newest_reading_ms": 25,
+   "near_top_threshold": 0.85
+  },
+  "roads": {
+   "items": [
+    {
+     "kind": "flooding",
+     "road": "A76",
+     "text": "The A76 at Afton Bridgend is restricted in both directions, due to flooding on the carriageway.",
+     "since_ms": 113,
+     "lat": 55.3907,
+     "lon": -4.097
+    },
+    {
+     "kind": "flooding",
+     "road": "A78",
+     "text": "The A78 is currently restricted in both directions at Fairlie due to flooding.",
+     "since_ms": 67,
+     "lat": 55.7399,
+     "lon": -4.8604
+    }
+   ]
+  },
+  "cameras": {
+   "items": [
+    {
+     "id": "4_3797_cam2",
+     "name": "Blackwood East",
+     "image": "4_3797_cam2.jpg",
+     "lat": 55.3939,
+     "lon": -4.1433,
+     "why": "A76 flooding",
+     "km": 2.9
+    },
+    {
+     "id": "8_5918_cam2",
+     "name": "Sharphill East",
+     "image": "8_5918_cam2.jpg",
+     "lat": 55.6548,
+     "lon": -4.7744,
+     "why": "A78 flooding",
+     "km": 10.9
+    },
+    {
+     "id": "7_1038",
+     "name": "Whitletts (N)",
+     "image": "7_1038.jpg",
+     "lat": 55.4763,
+     "lon": -4.5866,
+     "why": "River Doon near top",
+     "km": 7.9
+    },
+    {
+     "id": "7_129",
+     "name": "Meiklewood",
+     "image": "7_129.jpg",
+     "lat": 55.6486,
+     "lon": -4.4523,
+     "why": "Cessnock Water near top",
+     "km": 5.5
+    },
+    {
+     "id": "7_128",
+     "name": "Fenwick",
+     "image": "7_128.jpg",
+     "lat": 55.6627,
+     "lon": -4.4466,
+     "why": "Kilmarnock Water near top",
+     "km": 7.3
+    },
+    {
+     "id": "4_734_cam1",
+     "name": "Dutchhouse North",
+     "image": "4_734_cam1.jpg",
+     "lat": 55.5306,
+     "lon": -4.582,
+     "why": "Trunk road",
+     "km": null
+    }
+   ],
+   "ayrshire_total": 15
+  },
+  "join": true,
+  "jump": true,
+  "jump_reason": "River Doon at Auchendrane near the top of its usual range",
+  "text": {
+   "status": "Flood Alert",
+   "areas": "Ayrshire and Arran",
+   "meaning": "Flooding is possible. Be prepared.",
+   "gauges": "Doon near top \u00b7 Cessnock Water near top \u00b7 Kilmarnock Water near top",
+   "roads": "A76 flooding \u00b7 A78 flooding"
+  }
+ },
+ "travel": {
+  "ferries": "Ardrossan\u2013Brodick and Troon\u2013Brodick: sailings cancelled, others at risk",
+  "rail": "Speed restrictions on Ayrshire lines: delays possible"
+ }
+}

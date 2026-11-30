@@ -1,0 +1,22 @@
+{
+  "_doc": "NAR studio scene host (player/nar/host.html). live:false = DRY-RUN (shows the default scene, logs what it would switch to). Set live:true to switch for real; hosts re-read this file every 15 s, no reload needed. pin.<screen> = a scene name forces that scene (operator override, applies in dry-run too); null = rules.",
+  "_doc_flood": "Flood scenes (30 Nov 2026): flood + floodmap join info.rotate only while xp:flood.join is live-true (a rotate entry's 3rd item is its condition); xp:flood.jump live-true jumps to them (after storm), alternating every floodAltS s. Needs crosspoint flood_ayrshire + bs-vars xp:flood.* live first. Add xp:feed.flood to info.staleKeys only once that feed is live, or Display 2 would sit on status. Traffic Scotland stills (xp:flood.cam*) are studio/internal only.",
+  "live": true,
+  "pin": { "presenter": null, "info": null },
+  "fadeMs": 450,
+  "presenter": {
+    "scenes": { "confidence": "confidence.html", "segue": "segue.html", "bulletin": "bulletin.html" },
+    "default": "confidence",
+    "segueLeadS": 60,
+    "travelWindows": [[58, 2], [28, 32]],
+    "enterMs": 2000, "minDwellMs": 10000, "exitHoldMs": 4000
+  },
+  "info": {
+    "scenes": { "situation": "situation.html", "storm": "storm.html", "status": "status.html", "flood": "flood.html", "floodmap": "floodmap.html" },
+    "default": "situation",
+    "rotate": [["situation", 180], ["storm", 45], ["status", 45], ["flood", 45, "flood.join"], ["floodmap", 45, "flood.join"]],
+    "floodAltS": 40,
+    "staleKeys": ["xp:myriad.nowplaying", "xp:feed.roads", "xp:feed.rail", "xp:feed.ferries", "xp:feed.warnings", "xp:feed.storm"],
+    "enterMs": 8000, "minDwellMs": 30000, "exitHoldMs": 60000
+  }
+}

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Segue &amp; Break Countdown</title>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* v5 studio screen (10 Oct 2026). Every number comes from Myriad via Crosspoint (bs-vars xp:myriad.nowplaying,
+     xp:myriad.break; epoch-ms fields only, the ISO strings arrive scrubbed). Time base = the XP SYNC studio clock.
+     No data / stale / no end time = a calm state with no number. Never a guessed countdown. */
+  .bg.deep .band { opacity: .62; }
+  .hd { position: absolute; left: 40px; right: 40px; top: 34px; height: 120px; display: flex; align-items: center; gap: 30px; }
+  .hd img { height: 56px; } .hd .vr { width: 4px; height: 80px; background: var(--accent); transform: skewX(-15deg); }
+  .hd h1 { margin: 0; font: italic 700 64px/1 var(--display); white-space: nowrap; }
+  .hd .sub { font: 700 22px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: var(--ink-2); margin-top: 8px; }
+  .ck { margin-left: auto; background: var(--navy-glass); border-top: 5px solid var(--accent); padding: 12px 24px 14px; min-width: 300px; }
+  .ck .lbl { display: flex; justify-content: space-between; gap: 20px; }
+  .ck .tm { margin-top: 6px; font: 700 70px/1 var(--body); font-variant-numeric: tabular-nums; }
+  .ck .tm small { font-size: 42px; color: var(--accent); margin-left: 4px; }
+  .ck .src { margin: 0; padding: 3px 10px 5px; font-size: 15px; }
+  .main { position: absolute; left: 40px; right: 40px; top: 186px; height: 560px; background: var(--navy-glass); border-top: 8px solid var(--accent);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; transition: border-color .4s; }
+  .lab { font: 800 54px/1 var(--body); letter-spacing: .3em; text-transform: uppercase; color: var(--ink-2); }
+  .num { font: 800 400px/0.9 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -.01em; margin-top: 10px; transition: color .3s; }
+  .calm { font: italic 700 120px/1 var(--display); color: var(--ink-2); margin-top: 30px; }
+  .why { font: 600 34px/1.2 var(--body); color: var(--ink-3); margin-top: 26px; text-align: center; max-width: 1600px; }
+  .main.amber { border-top-color: var(--amber); } .main.amber .num { color: var(--amber); }
+  .main.red { border-top-color: var(--red); } .main.red .num { color: var(--red); }
+  .main.brk { border-top-color: var(--amber); } .main.brk .lab { color: var(--amber); }
+  .items { position: absolute; left: 40px; right: 40px; top: 770px; height: 150px; display: flex; gap: 30px; }
+  .it { flex: 1; min-width: 0; background: var(--navy-glass); border-top: 5px solid var(--aqua); padding: 16px 24px; }
+  .it.nx { border-top-color: var(--ink-3); }
+  .it .k { display: flex; gap: 16px; align-items: center; font: 700 22px/1 var(--body); letter-spacing: .22em; text-transform: uppercase; color: var(--ink-2); }
+  .it .k .ty { color: var(--aqua); }
+  .it .t { font: 700 52px/1.1 var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 12px; }
+  .it .t .ar { font-weight: 400; color: var(--ink-2); }
+  .air { position: absolute; left: 40px; width: 1840px; top: 942px; height: 100px; background: var(--navy-glass); border-top: 5px solid var(--red);
+    display: flex; align-items: center; gap: 26px; padding: 0 24px; overflow: hidden; }
+  .air .show { flex: 1; min-width: 0; font: italic 700 44px/1 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .air .show .light { font: 300 36px/1 var(--body); font-style: normal; color: var(--ink-2); }
+  .air .lst { font: 700 26px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+  /* v7 hosted: right of the host's LED dial column */
+  .hosted .main, .hosted .items { left: 740px; }
+  .hosted .num { font-size: 360px; } .hosted .num.long { font-size: 250px; }
+  .hosted .lab { font-size: 40px; letter-spacing: .22em; white-space: nowrap; } .hosted .calm { font-size: 96px; } .hosted .why { max-width: 1040px; }
+  .hosted .it .t { font-size: 44px; }
+  .sample { position: absolute; right: 40px; top: 160px; background: #FAA61A; color: #151435; font: 800 22px/1 var(--body); letter-spacing: .2em; padding: 6px 14px; display: none; }
+  body.is-sample .sample { display: block; }
+</style></head>
+<body>
+<div class="bg deep a fade"><div class="band b1"></div><div class="band b4"></div><div class="band b2"></div><div class="band b3"></div><div class="grain"></div></div>
+<div class="hd a wipe" style="--d:.2s">
+  <img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio"><span class="vr"></span>
+  <div><h1>Segue &amp; break</h1><div class="sub">Myriad playout &middot; through Crosspoint</div></div>
+  <div class="ck"><div class="lbl"><span>Studio time</span><span class="src"><b></b><span>Local</span></span></div><div class="tm"><span id="l">--:--</span><small id="ls">--</small></div></div>
+</div>
+<div class="sample">SAMPLE DATA</div>
+<div class="main a wipe" id="main" style="--d:.3s"><div class="lab" id="lab">Segue in</div><div class="num" id="num"></div><div class="calm" id="calm"></div><div class="why" id="why"></div></div>
+<div class="items a wipe" style="--d:.45s">
+  <div class="it"><div class="k"><span>Now</span><span class="ty" id="cty"></span></div><div class="t" id="cur">&nbsp;</div></div>
+  <div class="it nx"><div class="k"><span>Next</span><span class="ty" id="nty"></span></div><div class="t" id="nxt">&nbsp;</div></div>
+</div>
+<div class="air a wipe" style="--d:.6s"><span class="tag pg red live"><span class="dot"></span>On air</span><div class="show" id="show">Now Ayrshire Radio</div><span class="lst">DAB &middot; NAR App &middot; <span style="text-transform:none">nowayrshireradio.co.uk</span></span></div>
+<script src="js/nar.js"></script>
+<script>
+  var el = NAR.el, esc = NAR.esc;
+  function live(id) { var x = NAR.xpv[id]; return x && x.liveness === 'live' && x.value != null ? x.value : null; }
+  function ms(v) { return typeof v === 'number' && isFinite(v) && v > 1e12 ? v : null; }
+  var TY = { song: 'Song', advert: 'Advert', link: 'Link', jingle: 'Jingle', voice: 'Voice', news: 'News' };
+  function itemHtml(it) {
+    if (!it || !it.title) return '<span class="ar">—</span>';
+    return esc(it.title) + (it.artist ? ' <span class="ar">· ' + esc(it.artist) + '</span>' : '');
+  }
+  function render(now) {
+    var np = live('xp:myriad.nowplaying'), br = live('xp:myriad.break');
+    var main = el('main'), lab = '', target = null, calm = '', why = '', mode = '';
+    var cur = np && np.current && np.current.state !== 'completed' ? np.current : null, nxt = np && np.next;
+    if (!np && !br) { lab = ''; calm = 'No playout data'; why = 'Myriad is not reaching Crosspoint right now. No countdown is shown until it does.'; }
+    else if (br && br.state === 'in') {
+      mode = 'brk'; lab = 'In break' + (br.adverts ? ' · ' + br.adverts + (br.adverts === 1 ? ' advert' : ' adverts') : '');
+      target = ms(br.breakEndsAtMs);
+      if (target == null) { calm = 'In break'; why = 'Break end time not known from Myriad.'; lab = br.adverts ? (br.adverts + (br.adverts === 1 ? ' advert' : ' adverts')) : 'Ad break'; }
+      else lab += ' · ends in';
+      if (br.current && br.current.title) cur = { title: br.current.title, type: 'advert' };
+    } else if (br && br.state === 'coming' && ms(br.breakAtMs)) { lab = 'Break in'; target = ms(br.breakAtMs); }
+    else if (cur && ms(cur.endsAtMs)) { lab = 'Segue in'; target = ms(cur.endsAtMs); }
+    else if (cur) { calm = 'Segue time not known'; why = 'Myriad has not given an end time for this item.'; }
+    else { calm = 'Nothing playing'; why = 'Myriad shows no current item (live link or between items).'; }
+    var left = target != null ? Math.round((target - now) / 1000) : null;
+    if (left != null && left < -5) { left = null; calm = mode === 'brk' ? 'In break' : 'Overrunning'; why = 'The Myriad end time has passed; waiting for the next item.'; }
+    var cls = 'main a wipe' + (mode ? ' ' + mode : '') + (left != null && left < 10 ? ' red' : left != null && left < 30 ? ' amber' : '');
+    if (main.className !== cls) main.className = cls;
+    el('lab').textContent = left != null ? lab : (mode === 'brk' ? lab : '');
+    var nt = left != null ? NAR.dur(Math.max(0, left) * 1000) : ''; el('num').textContent = nt; el('num').classList.toggle('long', nt.length > 5);
+    el('num').style.display = left != null ? '' : 'none';
+    el('calm').textContent = left != null ? '' : calm; el('calm').style.display = left != null ? 'none' : '';
+    el('why').textContent = left != null ? '' : why;
+    el('cur').innerHTML = itemHtml(cur); el('cty').textContent = cur ? (TY[cur.type] || cur.type || '') : '';
+    el('nxt').innerHTML = itemHtml(nxt); el('nty').textContent = nxt && nxt.title ? (TY[nxt.type] || nxt.type || '') : '';
+  }
+  NAR.onSecond(function (t, w) { el('l').textContent = NAR.pad(w.h) + ':' + NAR.pad(w.mi); el('ls').textContent = NAR.pad(w.s); render(NAR.now()); });
+  NAR.onXp(function (id) { if (/^xp:myriad\./.test(id)) render(NAR.now()); });
+  var last = '';
+  NAR.nowplaying(function (np) {   // show name + palette only (Broadcast Studio schedule); no playout facts from here
+    var oa = np && np.onAir, s = NAR.show(oa && oa.title), k = s.name + '|' + s.host; if (k === last) return; last = k;
+    el('show').innerHTML = oa ? esc(s.name) + (s.host ? ' <span class="light">with ' + esc(s.host) + '</span>' : '') : 'Now Ayrshire Radio <span class="light">Made in Ayrshire… for Ayrshire</span>';
+  });
+  if (NAR.q.get('sample')) document.body.classList.add('is-sample');
+</script>
+</body></html>

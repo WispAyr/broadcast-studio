@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — On Air Studio Wall</title>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* Studio wall: LED clock left (Crosspoint studio time when available), programme column right, and the Ayrshire
+     travel & weather strip along the bottom: Met Office warnings · CalMac · ScotRail · roads · buses · power. The strip is frames only:
+     Broadcast Studio draws the bound xp:* values into the cells (native text modules on the layout's top layer, 48x48
+     grid, 40 x 22.5 px cells), so everything shown there comes through Crosspoint. ?bands=0 drops it.
+     The backdrop, dial and rules take the on-air show's palette (themes.json). */
+  .dial { left: 70px; top: 96px; width: 700px; height: 700px; }
+  .hhmm { font-size: 206px; margin-top: 34px; }
+  .ss { font-size: 104px; }
+  .col { position: absolute; left: 880px; width: 960px; top: 70px; }
+  .top { display: flex; align-items: flex-end; justify-content: space-between; }
+  .top img { height: 96px; display: block; }
+  .date { text-align: right; }
+  .date .wd { font: italic 700 64px/1 var(--display); }
+  .date .dm { margin-top: 6px; font: 300 38px/1 var(--body); color: var(--ink-2); }
+
+  .show { margin-top: 38px; padding: 22px 30px 26px; }
+  .shead { display: flex; align-items: center; gap: 22px; }
+  .stime { margin-left: auto; font: 700 30px/1 var(--body); letter-spacing: .1em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .sname { margin-top: 18px; font: italic 700 66px/1.05 var(--display); white-space: nowrap; overflow: hidden; }
+  .shost { margin-top: 6px; font: 300 38px/1.1 var(--body); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sprog { margin-top: 20px; display: flex; align-items: center; gap: 18px; }
+  .sprog .prog { flex: 1; }
+  .sprog span { font: 700 28px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+  .sprog span b { color: #fff; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+
+  .np { margin-top: 40px; display: flex; gap: 52px; align-items: flex-start; --as: 230px; }
+  .npt { flex: 1; min-width: 0; padding-top: 4px; }
+  .npt .lbl { color: var(--accent); }
+  .title { margin-top: 16px; font: italic 700 56px/1.06 var(--display); white-space: nowrap; overflow: hidden; }
+  .artist { margin-top: 8px; font: 300 42px/1.1 var(--body); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .hist div { display: flex; gap: 14px; align-items: baseline; font: 700 27px/1.1 var(--body); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist div b { color: var(--ink-2); font-variant-numeric: tabular-nums; flex: none; width: 70px; }
+  .next { margin-top: 0; }
+  .next[hidden] { display: none; }
+
+  /* strip on the grid, rows 39-43 and 43-47: Weather 2-14 | Ferries 14-32 | Rail 32-46  /  Roads 2-20 | Bus 20-34 | Power 34-46.
+     Each cell: tag column (3 grid cols) then the native xp:* text. */
+  .bands { position: absolute; left: 80px; width: 1760px; top: 877.5px; height: 180px; background: var(--navy-glass); border-top: 5px solid var(--accent); }
+  .bnd { position: absolute; height: 90px; display: flex; align-items: center; padding-left: 12px; }
+  .bnd + .bnd { border-left: 2px solid rgba(255,255,255,.10); }
+  .bnd.r2 { border-top: 1px solid rgba(255,255,255,.10); }
+  .bnd .tag { font-size: 19px; padding: 6px 16px 8px 14px; letter-spacing: .14em; }
+  body.nobands .bands { display: none; }
+  .station { display: none; }
+  .npoff .station { display: block; margin-top: 18px; font: 300 40px/1.2 var(--body); color: var(--ink-2); }
+  .npoff .title, .npoff .artist, .npoff .hist, .npoff .npt .lbl { display: none; }
+</style></head>
+<body>
+<div class="bg a fade"><div class="band b1"></div><div class="band b4"></div><div class="band b2"></div><div class="band b3"></div><div class="grain"></div></div>
+<div class="dial a fade" style="--d:.2s"><svg id="ring" aria-hidden="true"></svg>
+  <div class="face"><div class="hhmm" id="hhmm">--<i>:</i>--</div><div class="ss" id="ss">--</div><div class="src"><b></b><span>Local</span></div></div>
+</div>
+<div class="col">
+  <div class="top a wipe" style="--d:.3s"><img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio">
+    <div class="date"><div class="wd" id="wd"></div><div class="dm" id="dm"></div></div></div>
+  <div class="show glass a wipe" style="--d:.5s" id="show">
+    <div class="shead"><span class="tag pg red live" id="stag"><span class="dot"></span>On air</span><span class="stime" id="stime"></span></div>
+    <div class="sname" id="sname">Now Ayrshire Radio</div>
+    <div class="shost" id="shost"></div>
+    <div class="sprog" id="sprog"><div class="prog red"><i id="sbar" style="width:0"></i></div><span id="sleft"></span></div>
+  </div>
+  <div class="next strip a wipe" style="--d:.6s" id="next" hidden></div>
+  <div class="np a rise" style="--d:.7s" id="np">
+    <div class="art"><div class="im none" id="art"><img src="logo/nar-stacked-white.svg" alt=""></div></div>
+    <div class="npt"><div class="lbl" id="nplbl">Now playing</div>
+      <div class="title" id="title"></div><div class="artist" id="artist"></div>
+      <div class="station">Made in Ayrshire&hellip; for Ayrshire<br>DAB &middot; NAR App &middot; nowayrshireradio.co.uk</div>
+      <div class="hist" id="hist"></div></div>
+  </div>
+</div>
+<div class="bands a wipe" style="--d:1s" id="bands">
+  <div class="bnd" style="left:0;top:0;width:480px"><span class="tag pg">Weather</span></div>
+  <div class="bnd" style="left:480px;top:0;width:720px"><span class="tag pg">Ferries</span></div>
+  <div class="bnd" style="left:1200px;top:0;width:560px"><span class="tag pg">Rail</span></div>
+  <div class="bnd r2" style="left:0;top:90px;width:720px;border-left:0"><span class="tag pg">Roads</span></div>
+  <div class="bnd r2" style="left:720px;top:90px;width:560px"><span class="tag pg">Bus</span></div>
+  <div class="bnd r2" style="left:1280px;top:90px;width:480px"><span class="tag pg">Power</span></div>
+</div>
+<script src="js/nar.js"></script>
+<script>
+  var el = NAR.el, esc = NAR.esc;
+  if (NAR.p('bands', '1') === '0') document.body.classList.add('nobands');
+  var setDots = NAR.dial(el('ring')), lastDay = '';
+  NAR.onSecond(function (t, w) {
+    el('hhmm').innerHTML = NAR.pad(w.h) + '<i>:</i>' + NAR.pad(w.mi); el('ss').textContent = NAR.pad(w.s); setDots(w.s);
+    var dk = w.y + '-' + w.mo + '-' + w.d;
+    if (dk !== lastDay) { lastDay = dk; el('wd').textContent = NAR.WD[w.wd]; el('dm').textContent = NAR.dateLine(t); }
+    showClock(t);
+  });
+
+  var NP = null, lastTrack = '', lastShow = '';
+  function showClock(t) {
+    var oa = NP && NP.onAir;
+    if (!oa || !oa.start || !oa.end) { el('sprog').style.visibility = 'hidden'; el('stime').textContent = ''; return; }
+    el('sprog').style.visibility = '';
+    var p = Math.min(1, Math.max(0, (t - oa.start) / (oa.end - oa.start)));
+    el('sbar').style.width = (p * 100).toFixed(2) + '%';
+    el('sleft').innerHTML = 'Ends in <b>' + NAR.dur(oa.end - t) + '</b>';
+    el('stime').textContent = NAR.hhmm(oa.start) + ' – ' + NAR.hhmm(oa.end);
+  }
+  var shown = false;
+  function render(np) {
+    NP = np;
+    // Show
+    var oa = np && np.onAir, s = NAR.show(oa && oa.title);
+    var sk = s.name + '|' + s.host;
+    if (sk !== lastShow) {
+      lastShow = sk;
+      NAR.setText(el('sname'), s.name || 'Now Ayrshire Radio', 40);
+      el('shost').textContent = s.host ? 'with ' + s.host : (oa ? '' : 'Made in Ayrshire… for Ayrshire');
+      if (shown) NAR.swap(el("show"));
+    }
+    // Track
+    var tr = NAR.track(np), k = tr ? tr.title + '|' + tr.artist : 'off';
+    if (k !== lastTrack) {
+      lastTrack = k;
+      el('np').classList.toggle('npoff', !tr);
+      if (tr) {
+        NAR.setText(el('title'), tr.title, 34); el('artist').textContent = tr.artist;
+        el('nplbl').textContent = tr.music ? 'Now playing' : 'On air now';
+      }
+      var a = el('art');
+      if (tr && tr.art) { a.className = 'im'; a.innerHTML = ''; a.style.backgroundImage = 'url("' + tr.art.replace(/"/g, '%22') + '")'; }
+      else { a.className = 'im none'; a.style.backgroundImage = ''; a.innerHTML = '<img src="logo/nar-stacked-white.svg" alt="">'; }
+      if (shown) NAR.swap(el("np"));
+    }
+    var h = (tr && np.history || []).slice(0, 2).map(function (x) {
+      return '<div><b>' + (Date.parse(x.startedAt) ? NAR.hhmm(Date.parse(x.startedAt)) : '') + '</b>' + esc(x.title) + ' <span class="light">· ' + esc(x.artist) + '</span></div>';
+    }).join('');
+    el('hist').innerHTML = h ? '<div class="lbl" style="color:var(--ink-3);margin-bottom:4px">Earlier</div>' + h : '';
+    // Up next
+    var nx = np && np.next;
+    if (nx && nx.title && nx.start) {
+      var ns = NAR.show(nx.title);
+      el('next').innerHTML = 'Up next <b>' + NAR.hhmm(nx.start) + '</b><span class="sep"></span><span class="em ell">' + esc(ns.name) + (ns.host ? ' · ' + esc(ns.host) : '') + '</span>';
+      el('next').hidden = false;
+    } else el('next').hidden = true;
+  }
+  NAR.nowplaying(function (d) { render(d); shown = true; });
+</script>
+</body></html>
