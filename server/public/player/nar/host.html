@@ -62,7 +62,8 @@
 <script src="js/nar.js"></script>
 <script>
 (function () {
-  var Q = NAR.q, SCREEN = Q.get('screen') === 'info' ? 'info' : 'presenter', SIM = Q.get('simulate') === '1', DEBUG = Q.get('debug') === '1';
+  // screen=middle (30 Nov 2026): Main Studio Middle, same rules as info, its own profile in host-config.json
+  var Q = NAR.q, SCREEN = ({ info: 'info', middle: 'middle' })[Q.get('screen')] || 'presenter', SIM = Q.get('simulate') === '1', DEBUG = Q.get('debug') === '1';
   var K = SIM ? 0.1 : 1;   // simulate: all dwell/hold/rotation times x0.1 so a whole cycle fits in a minute
   var B = document.body; if (SIM) B.classList.add('sim'); if (DEBUG) B.classList.add('debug');
   var CFG = null, SC = {}, shown = null, revealed = false, t0 = Date.now(), firstVarsAt = 0;
