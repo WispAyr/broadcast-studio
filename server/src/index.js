@@ -60,6 +60,7 @@ app.use('/api/screen-groups', require('./routes/screen-groups'));
 const cutawayStream = require('./cutaway-stream-proxy');
 app.use(cutawayStream.PREFIX, cutawayStream.router);
 app.use('/api/cutaway', require('./routes/cutaway'));   // trigger-driven temporary screen takeover
+app.use('/api/tally', require('./routes/tally'));       // ON AIR / MIC LIVE tally from the studio-tap relay
 app.use('/api/shows', require('./routes/shows'));
 app.use('/api/layouts', require('./routes/layouts'));
 app.use('/api/modules', require('./routes/modules'));
@@ -93,6 +94,11 @@ app.use('/api/livetv', require('./routes/livetv'));
 app.use('/api/web-sources', require('./routes/web-sources'));
 app.use('/api/pavilion-festival', require('./routes/pavilion-festival'));
 app.use('/api/pavilion-events', require('./routes/pavilion-events'));
+app.use('/api/menus', require('./routes/menus'));   // editable price boards for the menu_board module
+// External data feeds (football from the NAR intranet) + the SideLiners director bot.
+const slLive = require('./routes/sideliners-live');
+app.use('/api/datafeeds', slLive.datafeeds);
+app.use('/api/sl-director', slLive.director);
 // Banner/emergency push + scheduled layout changes (Kiltwalk live-event ops).
 const broadcastRoutes = require('./routes/broadcast');
 app.use('/api/broadcast', broadcastRoutes.router);
@@ -134,6 +140,7 @@ app.use('/media', require('./routes/media-stream').router);
 app.use('/uploads', express.static(path.join(__dirname, '..', 'data', 'uploads')));
 app.use('/assets', express.static(path.join(__dirname, '..', 'public', 'assets')));
 app.use('/player', express.static(path.join(__dirname, '..', 'public', 'player')));
+require('./routes/audience').install(app); // audience interaction (docs/audience-interaction.md)
 
 // Timeline routes (inline)
 const { startTimeline, stopTimeline } = require('./timeline');
@@ -330,6 +337,59 @@ app.post('/api/counter/:id/reset', (req, res) => {
 // GET /api/nowplaying/:stationId — normalised live track + show + 5-song history.
 // Served from the in-memory poller cache; falls back to a live fetch (and starts
 // a poller) if the station hasn't been polled yet.
+// ── NAR studio scene host decision log (v6, 10 Oct 2026) ──
+// The scene hosts (player/nar/host.html) POST each decision change here; the studio status board GETs it. Debug data
+// only: in memory (last 500) + data/nar-scene-log.jsonl (rotated at 2 MB). Tiny, validated, rate-limited, no auth.
+const narSceneLog = [];
+let narSceneBucket = { t: 0, n: 0 };
+app.post('/api/nar-scene-log', express.json({ limit: '2kb' }), (req, res) => {
+  const now = Date.now();
+  if (now - narSceneBucket.t > 60000) narSceneBucket = { t: now, n: 0 };
+  if (++narSceneBucket.n > 120) return res.status(429).end();
+  const b = req.body || {};
+  const clean = (v, n) => String(v ?? '').replace(/[^\w :.,;'()\/+%\-\[\]]/g, '').slice(0, n);
+  const e = { t: now, screen: clean(b.screen, 16), mode: clean(b.mode, 12), scene: clean(b.scene, 24), would: clean(b.would, 24), reason: clean(b.reason, 160), kind: clean(b.kind, 16) };
+  if (!/^(presenter|info)$/.test(e.screen) || !/^(live|dry-run)$/.test(e.mode)) return res.status(400).end();
+  narSceneLog.push(e); if (narSceneLog.length > 500) narSceneLog.splice(0, narSceneLog.length - 500);
+  try {
+    const fs = require('fs'); const f = path.join(__dirname, '..', 'data', 'nar-scene-log.jsonl');
+    try { if (fs.statSync(f).size > 2 * 1024 * 1024) fs.renameSync(f, f + '.1'); } catch { /* no file yet */ }
+    fs.appendFileSync(f, JSON.stringify(e) + '\n');
+  } catch { /* log file is best effort */ }
+  res.status(204).end();
+});
+app.get('/api/nar-scene-log', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ entries: narSceneLog.slice(-100) }); });
+
+// ── Crosspoint variables, read-only (10 Oct 2026) ──
+// GET /api/xp-vars[?studio=<id>][&screen=<id>] — needs a BS login, a studio API key or a registered screen (30 Nov 2026). ONLY ids "xp:*" (written by the crosspoint bs-vars adapter; already scrubbed for
+// screens), same shape as the screen socket's variable_snapshot. For places with no registered-screen socket: the
+// layout editor / previews (?preview=1) and player pages opened directly. Never other studio variables; no writes.
+// Without ?studio it serves the one studio that holds xp:* variables (400 if ambiguous).
+app.get('/api/xp-vars', (req, res) => {
+  try {
+    const { db: xdb, getVariablesByStudio } = require('./db');
+    let studio = typeof req.query.studio === 'string' ? req.query.studio : '';
+    if (studio && !/^[A-Za-z0-9-]{8,64}$/.test(studio)) return res.status(400).json({ error: 'bad studio' });
+    if (!studio) {
+      const rows = xdb.prepare("SELECT studio_id, COUNT(*) AS n FROM variables WHERE id LIKE 'xp:%' GROUP BY studio_id").all();
+      if (rows.length !== 1) return res.status(rows.length ? 400 : 404).json({ error: rows.length ? 'studio required' : 'no xp variables' });
+      studio = rows[0].studio_id;
+    }
+    // 30 Nov 2026: no longer anonymous — BS login, studio API key, or a registered screen of this studio (lib/xp-vars-auth.js)
+    const { authorizeXpVars } = require('./lib/xp-vars-auth');
+    const { verifyJwt } = require('./middleware/auth');
+    const { authenticateApiKey } = require('./middleware/apiKey');
+    const az = authorizeXpVars(req, studio, { verifyJwt, authenticateApiKey,
+      screenStudio: (id) => { const r = xdb.prepare('SELECT studio_id FROM screens WHERE id = ?').get(id); return r ? r.studio_id : null; } });
+    res.set('Cache-Control', 'no-store');
+    if (!az.ok) return res.status(az.status).json({ error: az.error });
+    const variables = {};
+    for (const v of getVariablesByStudio(studio) || []) if (/^xp:[a-zA-Z0-9:_\-.]{1,80}$/.test(v.id)) variables[v.id] = v.value;
+    res.set('Cache-Control', 'no-store');
+    res.json({ studio, variables, timestamp: Date.now() });
+  } catch (e) { res.status(500).json({ error: 'xp-vars failed' }); }
+});
+
 const { fetchNowPlaying, getCachedNowPlaying, startNowPlayingPoll } = require('./nowplaying');
 app.get('/api/nowplaying/:stationId', async (req, res) => {
   const stationId = req.params.stationId;
@@ -404,6 +464,9 @@ server.listen(PORT, () => {
   // screens back. Must run: without it a cutaway never ends. Also sweeps at boot,
   // so a restart mid-hold does not strand a screen on the door camera.
   require('./screen-claims').start();
+  // Tally — 1s loop: marks a studio LOST after stale_ms without ingest, releases
+  // takeover claims that are no longer wanted, re-sends display state every 5s.
+  require('./routes/tally').start();
   // Now-playing poller for NAR (broadcast.radio station 7719).
   require('./nowplaying').startNarNowPlaying();
   // Card wall — daypart "now on air" graphic on the main screen wall.
@@ -411,4 +474,8 @@ server.listen(PORT, () => {
   // Web sources — re-resolve expiring manifest URLs before they die, and keep
   // a last-known-good still for each so a wall never goes black.
   require('./lib/web-source-refresher').start({ relayBase: process.env.WEB_SOURCE_RELAY_BASE });
+  // External data feeds + SideLiners director (director studios default to 'off'
+  // until someone opens the control page; AUTO needs an explicit, expiring arm).
+  require('./datafeeds').start();
+  require('./sl-director').start();
 });
