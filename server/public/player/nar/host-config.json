@@ -1,8 +1,9 @@
 {
   "_doc": "NAR studio scene host (player/nar/host.html). live:false = DRY-RUN (shows the default scene, logs what it would switch to). Set live:true to switch for real; hosts re-read this file every 15 s, no reload needed. pin.<screen> = a scene name forces that scene (operator override, applies in dry-run too); null = rules.",
   "_doc_flood": "Flood scenes (30 Nov 2026): flood + floodmap join info.rotate only while xp:flood.join is live-true (a rotate entry's 3rd item is its condition); xp:flood.jump live-true jumps to them (after storm), alternating every floodAltS s; while a storm alert is also active the info screen cycles storm → flood → floodmap, floodAltS s each (Ewan, 30 Nov 2026). Needs crosspoint flood_ayrshire + bs-vars xp:flood.* live first. Add xp:feed.flood to info.staleKeys only once that feed is live, or Display 2 would sit on status. Traffic Scotland stills (xp:flood.cam*) are studio/internal only.",
+  "_doc_middle": "Main Studio Middle (30 Nov 2026, Ewan: main studio middle needs information): host.html?screen=middle. Same scenes and rules as info (storm alert + flood jump: storm, flood, floodmap cycle; flood jump alone alternates flood/floodmap every floodAltS s); its rotation leads with the impact map. Traffic Scotland stills are studio/internal only.",
   "live": true,
-  "pin": { "presenter": null, "info": null },
+  "pin": { "presenter": null, "info": null, "middle": null },
   "fadeMs": 450,
   "presenter": {
     "scenes": { "confidence": "confidence.html", "segue": "segue.html", "bulletin": "bulletin.html" },
@@ -18,5 +19,6 @@
     "floodAltS": 40,
     "staleKeys": ["xp:myriad.nowplaying", "xp:feed.roads", "xp:feed.rail", "xp:feed.ferries", "xp:feed.warnings", "xp:feed.storm"],
     "enterMs": 8000, "minDwellMs": 30000, "exitHoldMs": 60000
-  }
+  },
+  "middle": {"scenes": {"situation": "situation.html", "storm": "storm.html", "status": "status.html", "flood": "flood.html", "floodmap": "floodmap.html"}, "default": "situation", "rotate": [["floodmap", 45, "flood.join"], ["flood", 45, "flood.join"], ["situation", 120], ["storm", 40], ["status", 40]], "floodAltS": 40, "staleKeys": ["xp:myriad.nowplaying", "xp:feed.roads", "xp:feed.rail", "xp:feed.ferries", "xp:feed.warnings", "xp:feed.storm"], "enterMs": 8000, "minDwellMs": 30000, "exitHoldMs": 60000}
 }
