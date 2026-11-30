@@ -12,8 +12,8 @@ export function getLayers(modulesData) {
   
   // New format: { layers: [...] } or just an object with layers key
   if (data.layers && Array.isArray(data.layers)) {
-    return data.layers.map(l => ({
-      id: l.id || generateLayerId(),
+    return data.layers.map((l, i) => ({
+      id: l.id || `layer_${i}`,
       name: l.name || 'Layer',
       order: l.order ?? 0,
       visible: l.visible !== false,
@@ -30,7 +30,9 @@ export function getLayers(modulesData) {
   // Old format: flat array of modules
   if (Array.isArray(data)) {
     return [{
-      id: generateLayerId(),
+      // Stable id (30 Nov 2026): this result keys the screen render (<Fragment key={layer.id}>), and a random id here
+      // remounted every iframe on each variable_update -> studio screens blanking. Must not change between calls.
+      id: "layer_main",
       name: 'Main',
       order: 0,
       visible: true,
