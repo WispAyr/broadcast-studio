@@ -240,9 +240,24 @@
   // Opened directly (no Broadcast Studio screen around it, or one with no Crosspoint values yet): read the public
   // read-only xp:* snapshot (GET /api/xp-vars) every 5 s, changed values only. Stops as soon as BS forwards vars.
   N._bridgeAt = 0; var xpSeen = {};
+  // 30 Nov 2026: /api/xp-vars needs a BS login, a studio API key or a registered screen. Pages hosted on a BS screen
+  // (kiosk or ?preview=1, possibly nested: screen → host.html → scene) pass that screen's id; ?bs_screen=<id> also works.
+  function xpScreen() {
+    var id = N.p('bs_screen', ''); if (/^[0-9a-fA-F-]{8,64}$/.test(id)) return id;
+    var w = window;
+    for (var i = 0; i < 4; i++) {
+      try { var m = /^\/screen\/([0-9a-fA-F-]{8,64})\/?$/.exec(w.location.pathname); if (m) return m[1]; } catch (e) { return ''; }
+      if (w.parent === w) break; w = w.parent;
+    }
+    return '';
+  }
+  function xpUrl() {
+    var u = N.p('xpvars', '/api/xp-vars'), sid = xpScreen();
+    return sid ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'screen=' + encodeURIComponent(sid) : u;
+  }
   function xpPoll() {
     if (N._bridgeAt) return;
-    fetch(N.p('xpvars', '/api/xp-vars'), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch(xpUrl(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.variables || N._bridgeAt) return;
       var ch = {}, n = 0;
       Object.keys(j.variables).forEach(function (id) { var k = JSON.stringify(j.variables[id]); if (xpSeen[id] !== k) { xpSeen[id] = k; ch[id] = j.variables[id]; n++; } });

@@ -361,7 +361,7 @@ app.post('/api/nar-scene-log', express.json({ limit: '2kb' }), (req, res) => {
 app.get('/api/nar-scene-log', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ entries: narSceneLog.slice(-100) }); });
 
 // ── Crosspoint variables, read-only (10 Oct 2026) ──
-// GET /api/xp-vars[?studio=<id>] — ONLY ids "xp:*" (written by the crosspoint bs-vars adapter; already scrubbed for
+// GET /api/xp-vars[?studio=<id>][&screen=<id>] — needs a BS login, a studio API key or a registered screen (30 Nov 2026). ONLY ids "xp:*" (written by the crosspoint bs-vars adapter; already scrubbed for
 // screens), same shape as the screen socket's variable_snapshot. For places with no registered-screen socket: the
 // layout editor / previews (?preview=1) and player pages opened directly. Never other studio variables; no writes.
 // Without ?studio it serves the one studio that holds xp:* variables (400 if ambiguous).
@@ -375,6 +375,14 @@ app.get('/api/xp-vars', (req, res) => {
       if (rows.length !== 1) return res.status(rows.length ? 400 : 404).json({ error: rows.length ? 'studio required' : 'no xp variables' });
       studio = rows[0].studio_id;
     }
+    // 30 Nov 2026: no longer anonymous — BS login, studio API key, or a registered screen of this studio (lib/xp-vars-auth.js)
+    const { authorizeXpVars } = require('./lib/xp-vars-auth');
+    const { verifyJwt } = require('./middleware/auth');
+    const { authenticateApiKey } = require('./middleware/apiKey');
+    const az = authorizeXpVars(req, studio, { verifyJwt, authenticateApiKey,
+      screenStudio: (id) => { const r = xdb.prepare('SELECT studio_id FROM screens WHERE id = ?').get(id); return r ? r.studio_id : null; } });
+    res.set('Cache-Control', 'no-store');
+    if (!az.ok) return res.status(az.status).json({ error: az.error });
     const variables = {};
     for (const v of getVariablesByStudio(studio) || []) if (/^xp:[a-zA-Z0-9:_\-.]{1,80}$/.test(v.id)) variables[v.id] = v.value;
     res.set('Cache-Control', 'no-store');

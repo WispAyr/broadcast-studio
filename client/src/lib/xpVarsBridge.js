@@ -54,13 +54,17 @@ export const xpVars = createXpVarsBridge();
 
 // Fallback (10 Oct 2026): the layout editor, previews (?preview=1, which never register a screen and so never get a
 // variable_snapshot) had no xp:* values at all — empty travel tiles, SERVER clock badge. While anything that needs xp:*
-// is mounted and no screen socket has fed the store, poll the public read-only GET /api/xp-vars every 5 s and publish
+// is mounted and no screen socket has fed the store, poll the read-only GET /api/xp-vars (login / screen gated since 30 Nov 2026) every 5 s and publish
 // only changed values. Stops for good once a socket feeds the store.
 let xpUsers = 0, xpTimer = null;
 const xpLast = {};
 function xpTick() {
   if (xpVars.socketFed() || typeof fetch !== 'function') return;
-  fetch('/api/xp-vars', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  // 30 Nov 2026: /api/xp-vars needs a BS login, a studio API key or a registered screen — send the screen id when on
+  // /screen/<id> (previews) and the BS login when there is one (layout editor). Same-origin Referer also covers screens.
+  const m = typeof location !== 'undefined' ? /^\/screen\/([0-9a-fA-F-]{8,64})\/?$/.exec(location.pathname) : null;
+  let tok = null; try { tok = localStorage.getItem('broadcast_token'); } catch { tok = null; }
+  fetch('/api/xp-vars' + (m ? '?screen=' + encodeURIComponent(m[1]) : ''), { cache: 'no-store', headers: tok ? { Authorization: 'Bearer ' + tok } : {} }).then((r) => (r.ok ? r.json() : null)).then((j) => {
     if (!j || !j.variables || xpVars.socketFed()) return;
     const ch = {};
     for (const [id, v] of Object.entries(j.variables)) { const k = JSON.stringify(v); if (xpLast[id] !== k) { xpLast[id] = k; ch[id] = v; } }
