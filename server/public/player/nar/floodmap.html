@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Now Ayrshire Radio — Ayrshire Flood Impact Map</title>
+<link rel="stylesheet" href="css/nar.css">
+<style>
+  /* Ayrshire Flood Impact Map (Display 2 scene, 30 Nov 2026). Self-contained SVG map — no tile server, nothing fetched
+     at run time except this package's own geo/sepa-ayrshire-areas.geojson (SEPA Flood Alert + Flood Warning areas,
+     OGL v3, simplified). Live layers all come through Crosspoint: xp:flood.watch (SEPA levels → area colours, gauges
+     by state, Traffic Scotland flooding/closures as points, chosen cameras) and xp:flood.cam1..3.* (Traffic Scotland
+     CCTV stills, studio/internal only) for the camera rail. Hosted it lays out in x 740-1880. ?sample=live|warning. */
+  .bg.deep .band { opacity: .7; }
+  .hd { position: absolute; left: 40px; right: 40px; top: 34px; height: 130px; display: flex; align-items: center; gap: 34px; }
+  .hd img { height: 64px; } .hd .vr { width: 4px; height: 92px; background: var(--accent); transform: skewX(-15deg); }
+  .hd h1 { margin: 0; font: italic 700 76px/1 var(--display); letter-spacing: .01em; white-space: nowrap; }
+  .hd .sub { font: 700 22px/1 var(--body); letter-spacing: .24em; text-transform: uppercase; color: var(--ink-2); margin-top: 12px; }
+  .is-sample .hd .sub::after { content: ' · SAMPLE DATA'; color: var(--amber); }
+  .mapw { position: absolute; left: 740px; top: 180px; width: 780px; height: 860px; background: radial-gradient(ellipse at 40% 45%, #0e0d33, #07061a 80%);
+    border-top: 5px solid var(--aqua); overflow: hidden; }
+  #map { position: absolute; left: 0; top: 0; width: 780px; height: 855px; }
+  .faa { fill: #262458; stroke: rgba(255,255,255,.22); stroke-width: 1.2; }
+  .faa.ayr { fill: #352f74; stroke: rgba(122,196,211,.55); stroke-width: 1.6; }
+  .faa.ayr.alert { fill: color-mix(in srgb, #FAA61A 12%, #352f74); stroke: #FAA61A; stroke-width: 3; }
+  .faa.ayr.warning, .faa.ayr.severe { stroke: #FAA61A; stroke-width: 3; fill: color-mix(in srgb, #FAA61A 12%, #352f74); }
+  .fwa { fill: rgba(122,196,211,.16); stroke: rgba(122,196,211,.6); stroke-width: 1.1; }
+  .fwa.on { fill: rgba(237,27,47,.62); stroke: #ff4d5e; stroke-width: 2.4; }
+  .fwa.sev { fill: rgba(237,27,47,.85); stroke: #fff; }
+  .town circle { fill: rgba(255,255,255,.75); } .town text { fill: rgba(255,255,255,.72); font: 600 19px var(--body); paint-order: stroke; stroke: #0b0a24; stroke-width: 4px; }
+  .town.big text { font-size: 22px; fill: #fff; font-weight: 700; }
+  .wlab text { fill: #fff; font: 800 18px var(--body); paint-order: stroke; stroke: #5a0d16; stroke-width: 5px; }
+  .gau circle { stroke: #fff; stroke-width: 2.5; } .gau text { fill: #fff; font: 700 17px var(--body); paint-order: stroke; stroke: #0b0a24; stroke-width: 4px; }
+  .gau.normal circle { fill: #7AC4D3; } .gau.high circle { fill: #FAA61A; } .gau.near-top circle { fill: #F15A22; } .gau.above circle { fill: #ED1B2F; } .gau.unknown circle { fill: #6c7180; }
+  .rdm rect.d { fill: #ED1B2F; stroke: #fff; stroke-width: 2.5; } .rdm.closure rect.d { fill: #F15A22; }
+  .rdm rect.b { fill: #ED1B2F; } .rdm.closure rect.b { fill: #F15A22; } .rdm text { fill: #fff; font: 800 18px var(--body); }
+  .cmk rect { fill: #7AC4D3; stroke: #0b0a24; stroke-width: 2; } .cmk text { fill: #151435; font: 800 16px var(--body); }
+  .cmk.hot rect { fill: #fff; } .cmk .ring { fill: none; stroke: #7AC4D3; stroke-width: 3; opacity: 0; transition: opacity .5s; } .cmk.hot .ring { opacity: 1; }
+  .chip { position: absolute; left: 18px; top: 16px; z-index: 5; display: flex; align-items: center; gap: 14px; }
+  .chip .tag { font-size: 22px; } .chip .upd { font: 700 18px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); }
+  .legend { position: absolute; left: 18px; bottom: 34px; z-index: 5; display: flex; flex-direction: column; gap: 9px; width: 262px; font: 700 17px/1 var(--body); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ink-2); background: rgba(9,8,32,.72); padding: 10px 14px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .legend i { width: 14px; height: 14px; display: inline-block; } .legend i.c { border-radius: 50%; border: 2px solid #fff; }
+  .attr { position: absolute; left: 18px; right: 18px; bottom: 9px; z-index: 5; font: 600 14px/1 var(--body); color: var(--ink-3); letter-spacing: .04em; }
+  /* camera rail */
+  .rail { position: absolute; left: 1540px; top: 180px; width: 340px; height: 860px; }
+  .rail .th { display: flex; align-items: center; gap: 12px; height: 48px; }
+  .rail .th .tag { font-size: 20px; padding: 7px 20px 9px 16px; }
+  .cc { position: relative; margin-top: 12px; background: var(--navy-glass); border-top: 4px solid var(--aqua); height: 254px; }
+  .cc .im { position: absolute; left: 0; right: 0; top: 0; height: 184px; background: #0b0a24; overflow: hidden; }
+  .cc .im img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; opacity: 0; transition: opacity .6s ease; }
+  .cc .im img.on { opacity: 1; }
+  .cc .n { position: absolute; left: 10px; top: 10px; width: 30px; height: 30px; background: #7AC4D3; color: #151435; font: 800 20px/30px var(--body); text-align: center; z-index: 2; }
+  .cc.hot { border-top-color: #fff; } .cc.hot .n { background: #fff; }
+  .cc .cp { position: absolute; left: 14px; right: 14px; top: 194px; }
+  .cc .cp .a { font: 700 23px/1 var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc .cp .b { margin-top: 7px; display: flex; gap: 10px; font: 700 18px/1 var(--body); white-space: nowrap; }
+  .cc .cp .b .w { color: var(--amber); overflow: hidden; text-overflow: ellipsis; } .cc .cp .b .t { margin-left: auto; color: var(--ink-3); letter-spacing: .08em; }
+  .cc.empty .im { display: grid; place-items: center; } .cc.empty .im::after { content: attr(data-msg); font: 700 21px/1.25 var(--body); color: var(--ink-3); text-align: center; padding: 0 24px; }
+</style></head>
+<body>
+<div class="bg deep"><div class="band b1"></div><div class="band b4"></div><div class="band b2"></div><div class="band b3"></div></div>
+<div class="hd"><img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio"><div class="vr"></div>
+  <div><h1>Flood Impact Map</h1><div class="sub">SEPA areas · rivers · roads · cameras</div></div></div>
+<div class="mapw"><svg id="map" viewBox="0 0 780 855" aria-hidden="true">
+  <g id="gFaa"></g><g id="gFwa"></g><g id="gTown"></g><g id="gWlab"></g><g id="gRd"></g><g id="gCam"></g><g id="gGau"></g></svg>
+  <div class="chip"><span class="tag pg aqua" id="lv">Waiting</span><span class="upd" id="up"></span></div>
+  <div class="legend">
+    <span><i style="background:rgba(237,27,47,.75)"></i>Flood warning area</span><span><i style="border:3px solid #FAA61A"></i>Flood alert area</span>
+    <span><i class="c" style="background:#7AC4D3"></i>River normal</span><span><i class="c" style="background:#FAA61A"></i>High</span>
+    <span><i class="c" style="background:#F15A22"></i>Near top</span><span><i class="c" style="background:#ED1B2F"></i>Above usual</span>
+    <span><b style="color:#ED1B2F;font-size:20px">◆</b>Road flooding / closed</span><span><i style="background:#7AC4D3"></i>Camera</span></div>
+  <div class="attr">Contains SEPA data © SEPA 2024, Open Government Licence v3.0 · Road incidents and camera stills: Traffic Scotland · via Crosspoint</div>
+</div>
+<div class="rail"><div class="th"><span class="tag pg aqua">Road cameras</span><span class="lbl" style="font-size:16px;color:var(--ink-3);white-space:nowrap" id="rt"></span></div>
+  <div class="cc empty" id="cc1"><div class="n">1</div><div class="im" data-msg="Camera stills arrive through Crosspoint"></div><div class="cp"><div class="a"></div><div class="b"><span class="w"></span><span class="t"></span></div></div></div>
+  <div class="cc empty" id="cc2"><div class="n">2</div><div class="im" data-msg=""></div><div class="cp"><div class="a"></div><div class="b"><span class="w"></span><span class="t"></span></div></div></div>
+  <div class="cc empty" id="cc3"><div class="n">3</div><div class="im" data-msg=""></div><div class="cp"><div class="a"></div><div class="b"><span class="w"></span><span class="t"></span></div></div></div>
+</div>
+<script src="js/nar.js"></script>
+<script src="js/flood.js"></script>
+<script>
+(function () {
+  var F = window.FLOOD, el = NAR.el, esc = F.esc, NS = 'http://www.w3.org/2000/svg';
+  // projection: equirectangular at 55.45°N, fitted to the frame (Ayrshire + Arran + Cumbraes)
+  var LON0 = -5.40, LON1 = -3.93, LAT0 = 55.92, LAT1 = 54.98, W = 780, H = 855, KX = Math.cos(55.45 * Math.PI / 180);
+  var S = Math.min(W / ((LON1 - LON0) * KX), H / (LAT0 - LAT1)), OX = (W - (LON1 - LON0) * KX * S) / 2, OY = (H - (LAT0 - LAT1) * S) / 2;
+  function P(lon, lat) { return [OX + (lon - LON0) * KX * S, OY + (LAT0 - lat) * S]; }
+  function path(geom) {
+    var polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+    return polys.map(function (poly) { return poly.map(function (ring) { return 'M' + ring.map(function (c) { var p = P(c[0], c[1]); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join('L') + 'Z'; }).join(''); }).join('');
+  }
+  function mk(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  var TOWNS = [['Ayr', 55.458, -4.629, 1], ['Kilmarnock', 55.611, -4.495, 1], ['Irvine', 55.62, -4.67, 1], ['Troon', 55.543, -4.66, 0], ['Prestwick', 55.495, -4.614, 0],
+    ['Largs', 55.795, -4.867, 0], ['Ardrossan', 55.64, -4.81, 0], ['Kilwinning', 55.653, -4.703, 0], ['Girvan', 55.243, -4.857, 0], ['Maybole', 55.355, -4.682, 0],
+    ['Cumnock', 55.453, -4.264, 0], ['Dalry', 55.708, -4.723, 0], ['Stewarton', 55.68, -4.515, 0], ['Brodick', 55.576, -5.151, 0], ['Millport', 55.75, -4.928, 0], ['New Cumnock', 55.396, -4.185, 0]];
+  var FWA = [], FAA = [], TBOX = [];
+  fetch('geo/sepa-ayrshire-areas.geojson').then(function (r) { return r.json(); }).then(function (g) {
+    g.features.forEach(function (f) {
+      var p = f.properties;
+      if (p.kind === 'alert_area') FAA.push({ name: p.name, ayr: p.ayrshire, el: mk('path', { d: path(f.geometry), 'class': 'faa' + (p.ayrshire ? ' ayr' : '') }, el(p.ayrshire ? 'gFaa' : 'gFaa')) });
+      else FWA.push({ name: p.name, el: mk('path', { d: path(f.geometry), 'class': 'fwa' }, el('gFwa')), c: centroid(f.geometry) });
+    });
+    // Ayrshire on top of its neighbours
+    FAA.filter(function (a) { return a.ayr; }).forEach(function (a) { el('gFaa').appendChild(a.el); });
+    TOWNS.forEach(function (t) { var p = P(t[2], t[1]), g = mk('g', { 'class': 'town' + (t[3] ? ' big' : '') }, el('gTown'));
+      mk('circle', { cx: p[0], cy: p[1], r: t[3] ? 4.5 : 3.5 }, g); var tx = mk('text', { x: p[0] + 8, y: p[1] - 7 }, g); tx.textContent = t[0];
+      TBOX.push([p[0] + 8, p[1] - 24, t[0].length * (t[3] ? 10.5 : 9), 20], [p[0] - 5, p[1] - 5, 10, 10]); });
+    render();
+  });
+  function centroid(geom) { var c = geom.type === 'Polygon' ? geom.coordinates[0] : geom.coordinates[0][0], x = 0, y = 0; c.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / c.length, y / c.length]; }
+  function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z]/g, ''); }
+
+  // labels never overlap: each tries right, left, below, above of its point; skipped if none is free
+  var BOX = [];
+  function place(x, y, w, h) {
+    var c = [[x + 15, y - h / 2], [x - 15 - w, y - h / 2], [x - w / 2, y + 14], [x - w / 2, y - 14 - h], [x + 15, y + 10], [x + 15, y - 10 - h], [x - 15 - w, y + 10], [x - 15 - w, y - 10 - h], [x + 15, y + 34], [x - 15 - w, y + 34], [x + 15, y - 34 - h], [x - 15 - w, y - 34 - h]];
+    for (var i = 0; i < c.length; i++) { var b = [c[i][0], c[i][1], w, h];
+      if (b[0] < 4 || b[0] + w > W - 4 || b[1] < 60 || b[1] + h > H - 4) continue;
+      if (!BOX.some(function (o) { return b[0] < o[0] + o[2] && o[0] < b[0] + w && b[1] < o[1] + o[3] && o[1] < b[1] + h; })) { BOX.push(b); return b; } }
+    return null;
+  }
+  function render() {
+    var ev = F.ev; if (!FAA.length) return; BOX = TBOX.slice();
+    var s = ev && ev.sepa, lvl = s ? s.level : null;
+    var lv = el('lv'); lv.className = 'tag pg ' + (!s ? 'navy' : lvl === 'none' ? 'aqua' : lvl === 'alert' ? 'amber' : 'red');
+    lv.textContent = !ev ? (F.liveness ? 'No live data' : 'Waiting') : !s ? 'SEPA unavailable' : lvl === 'none' ? 'No flood alerts' : s.word + (s.items.filter(function (i) { return i.level === lvl; }).length > 1 ? 's' : '');
+    el('up').textContent = F.at ? 'Updated ' + F.t(F.at) : '';
+    var active = {}; (s ? s.items : []).forEach(function (i) { active[norm(i.area)] = i.level; });
+    FAA.forEach(function (a) { if (a.ayr) a.el.setAttribute('class', 'faa ayr ' + (active[norm(a.name)] || (lvl && lvl !== 'none' && lvl !== 'alert' ? 'alert' : ''))); });
+    // roads
+    var gr = el('gRd'); gr.textContent = '';
+    (ev && ev.roads ? ev.roads.items : []).forEach(function (r) {
+      if (r.lat == null) return; var p = P(r.lon, r.lat), g = mk('g', { 'class': 'rdm ' + r.kind, transform: 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')' }, gr);
+      mk('rect', { 'class': 'd', x: -9, y: -9, width: 18, height: 18, transform: 'rotate(45)' }, g);
+      var lbl = (r.road || '') + (r.kind === 'closure' ? ' closed' : ' flooding'), w = 14 + lbl.length * 9.4, b = place(p[0], p[1], w, 28);
+      if (b) { var lx = Math.max(b[0], Math.min(p[0], b[0] + w)) - p[0], ly = Math.max(b[1], Math.min(p[1], b[1] + 28)) - p[1];
+        mk('line', { x1: 0, y1: 0, x2: lx, y2: ly, stroke: 'rgba(255,255,255,.7)', 'stroke-width': 2 }, g).parentNode.insertBefore(g.lastChild, g.firstChild);
+        mk('rect', { 'class': 'b', x: b[0] - p[0], y: b[1] - p[1], width: w, height: 28 }, g); var t = mk('text', { x: b[0] - p[0] + 7, y: b[1] - p[1] + 20 }, g); t.textContent = lbl; }
+    });
+    var wl = el('gWlab'); wl.textContent = '';
+    FWA.forEach(function (w) {
+      var l = active[norm(w.name)], on = l === 'warning' || l === 'severe';
+      w.el.setAttribute('class', 'fwa' + (on ? ' on' : '') + (l === 'severe' ? ' sev' : ''));
+      if (on) { var p = P(w.c[0], w.c[1]), b = place(p[0], p[1], w.name.length * 10.5 + 8, 24);
+        if (b) { var g = mk('g', { 'class': 'wlab' }, wl), t = mk('text', { x: b[0] + 4, y: b[1] + 18 }, g); t.textContent = w.name; } }
+    });
+    // gauges
+    var gg = el('gGau'); gg.textContent = '';
+    (ev && ev.gauges ? ev.gauges.rows : []).forEach(function (r) {
+      if (r.lat == null) return; var p = P(r.lon, r.lat), g = mk('g', { 'class': 'gau ' + r.state }, gg);
+      mk('circle', { cx: p[0], cy: p[1], r: r.state === 'above' || r.state === 'near-top' ? 11 : 8.5 }, g);
+      if (r.state === 'above' || r.state === 'near-top') { var nm = r.river.replace(/^(River|Water of) /, ''), b = place(p[0], p[1], nm.length * 9.8 + 6, 22);
+        if (b) { var t = mk('text', { x: b[0] + 3, y: b[1] + 17 }, g); t.textContent = nm; } }
+    });
+    cams();
+  }
+  // camera rail: up to 3 Traffic Scotland stills through Crosspoint; the matching map marker is numbered; a highlight
+  // walks 1→2→3 every 6 s (click-free). Each still is decoded before its crossfade.
+  var hot = 0;
+  function cams() {
+    var cs = F.cams(), list = (F.ev && F.ev.cameras ? F.ev.cameras.items : []), gc = el('gCam'); gc.textContent = '';
+    el('rt').textContent = '';
+    for (var i = 0; i < 3; i++) (function (i) {
+      var card = el('cc' + (i + 1)), c = cs[i], im = card.querySelector('.im');
+      if (!c) { card.className = 'cc empty'; im.setAttribute('data-msg', i === 0 ? (F.ev ? 'Camera stills arrive through Crosspoint' : '') : '');
+        Array.prototype.forEach.call(im.querySelectorAll('img'), function (x) { x.classList.remove('on'); }); card.querySelector('.a').textContent = ''; card.querySelector('.w').textContent = ''; card.querySelector('.t').textContent = ''; return; }
+      card.className = 'cc' + (hot === i ? ' hot' : '');
+      F.decoded(c.image).then(function (uri) {
+        if (!uri) return;
+        var imgs = im.querySelectorAll('img'); if (!imgs.length) { im.insertAdjacentHTML('beforeend', '<img alt=""><img alt="">'); imgs = im.querySelectorAll('img'); }
+        var cur = im.querySelector('img.on');
+        if (!cur || cur.getAttribute('src') !== uri) { var nx = cur === imgs[0] ? imgs[1] : imgs[0]; nx.src = uri; nx.classList.add('on'); if (cur) cur.classList.remove('on'); }
+      });
+      card.querySelector('.a').textContent = c.name || ''; card.querySelector('.w').textContent = c.why || '';
+      card.querySelector('.t').textContent = c.updated_ms ? F.t(c.updated_ms) : '';
+      var m = list.filter(function (x) { return x.name === c.name; })[0];
+      if (m && m.lat != null) { var p = P(m.lon, m.lat), g = mk('g', { 'class': 'cmk' + (hot === i ? ' hot' : ''), transform: 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')' }, gc);
+        mk('circle', { 'class': 'ring', r: 22 }, g); mk('rect', { x: -13, y: -13, width: 26, height: 26 }, g); var t = mk('text', { x: 0, y: 6, 'text-anchor': 'middle' }, g); t.textContent = String(i + 1); }
+    })(i);
+  }
+  F.on(render);
+  setInterval(function () { var n = F.cams().length; if (n) { hot = (hot + 1) % n; cams(); } }, 6000);
+})();
+</script>
+</body></html>

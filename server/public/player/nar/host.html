@@ -96,7 +96,7 @@
     var box = NAR.el('scenes'), sc = S().scenes;
     Object.keys(sc).forEach(function (name) {
       var f = document.createElement('iframe');
-      f.src = sc[name] + '?hosted=1&static=1' + (SIM ? '&sample=1' : '');   // static: finished frame, no intro animation on a scene
+      f.src = sc[name] + '?hosted=1&static=1' + (SIM ? '&sample=' + encodeURIComponent(Q.get('sample') || '1') : '');   // static: finished frame, no intro animation on a scene
       f.setAttribute('scrolling', 'no'); f.dataset.scene = name;
       if (name === 'status') f.style.background = '#0d0e12';
       var s = SC[name] = { name: name, f: f, ready: false };
@@ -165,10 +165,26 @@
     var band = lv('xp:storm.band'), st = lv('xp:storm.state'), ws = lv('xp:weather.warnings.state');
     if (isLive('xp:feed.storm') && (st === 'watch' || band === 'amber' || band === 'red')) return { scene: 'storm', reason: 'storm ' + (band || st) };
     if (isLive('xp:feed.warnings') && (ws === 'amber' || ws === 'red')) return { scene: 'storm', reason: ws + ' Met Office warning' };
+    // flood (30 Nov 2026): Crosspoint flood layer says jump (Ayrshire Flood Warning / Severe, or a gauge near the top of its
+    // usual range) → Flood Watch, alternating with the Flood Impact Map every floodAltS. Live data only.
+    var fj = floodJump(); if (fj) return { scene: floodPair(), reason: 'flood: ' + fj };
     var stale = S().staleKeys.filter(function (k) { var v = x(k); return v ? v.liveness !== 'live' : Date.now() - t0 > 60000; });
     if (stale.length) return { scene: 'status', reason: 'stale: ' + stale.map(function (k) { return k.replace(/^xp:(feed\.)?/, ''); }).join(', ') };
     return null;
   }
+  // ---------- flood rules (xp:flood.* from crosspoint bs-vars; absent/stale = no flood scene, never a guess) ----------
+  function floodLive() { return isLive('xp:feed.flood'); }
+  function floodJump() {
+    if (!floodLive() || lv('xp:flood.jump') !== true) return '';
+    var r = lv('xp:flood.jump_reason'); return typeof r === 'string' && r ? r : 'flood watch';
+  }
+  function floodJoin() { return floodLive() && lv('xp:flood.join') === true; }
+  function floodPair() {
+    var sc = S().scenes; if (!sc.floodmap) return 'flood';
+    var alt = (S().floodAltS || 40) * 1000 * K; return Math.floor(Date.now() / alt) % 2 ? 'floodmap' : 'flood';
+  }
+  // rotation entries may carry a condition: [scene, seconds, "flood.join"] = only while the flood layer says join
+  function rotOk(e) { return !e[2] || (e[2] === 'flood.join' && floodJoin()); }
   var M = { cur: null, since: 0, reason: '', cand: null, candSince: 0, trig: null, rotIdx: 0, rotSince: 0 };
   function want(now) {
     var c = S(), w;
@@ -182,9 +198,12 @@
     if (a) { M.trig = { scene: a.scene, reason: a.reason, at: now }; M.rotSince = now; return a; }
     if (M.trig && now - M.trig.at < c.exitHoldMs * K) { M.rotSince = now; return { scene: M.trig.scene, reason: M.trig.reason + ' (holding)' }; }
     M.trig = null;
-    var r = c.rotate; if (!M.rotSince) M.rotSince = now;
-    if (now - M.rotSince >= r[M.rotIdx][1] * 1000 * K) { M.rotIdx = (M.rotIdx + 1) % r.length; M.rotSince = now; }
-    return { scene: r[M.rotIdx][0], reason: 'rotation' };
+    var r = c.rotate.filter(function (e) { return SC[e[0]] && rotOk(e); }); if (!r.length) r = [[c['default'], 60]];
+    if (!M.rotSince) M.rotSince = now;
+    var ix = M.rotScene ? r.map(function (e) { return e[0]; }).indexOf(M.rotScene) : 0; if (ix < 0) { ix = 0; M.rotSince = now; }
+    if (now - M.rotSince >= r[ix][1] * 1000 * K) { ix = (ix + 1) % r.length; M.rotSince = now; }
+    M.rotScene = r[ix][0];
+    return { scene: r[ix][0], reason: 'rotation' };
   }
   function decide(now) {
     var c = S(), w = want(now);
@@ -232,12 +251,12 @@
 
   // ---------- simulate (?simulate=1): scripted SAMPLE DATA through the same rules ----------
   if (SIM) {
-    var SK = { 'xp:myriad.nowplaying': 1, 'xp:myriad.break': 1, 'xp:storm.state': 1, 'xp:storm.band': 1, 'xp:storm.status': 1, 'xp:feed.storm': 1, 'xp:weather.warnings.state': 1, 'xp:feed.warnings': 1, 'xp:feed.roads': 1, 'xp:feed.rail': 1, 'xp:feed.ferries': 1 };
+    var SK = { 'xp:myriad.nowplaying': 1, 'xp:myriad.break': 1, 'xp:storm.state': 1, 'xp:storm.band': 1, 'xp:storm.status': 1, 'xp:feed.storm': 1, 'xp:weather.warnings.state': 1, 'xp:feed.warnings': 1, 'xp:feed.roads': 1, 'xp:feed.rail': 1, 'xp:feed.ferries': 1, 'xp:feed.flood': 1, 'xp:flood.join': 1, 'xp:flood.jump': 1, 'xp:flood.jump_reason': 1 };
     var realIn = NAR._xpIn;
     NAR._xpIn = function (vars) { var o = {}; Object.keys(vars).forEach(function (k) { if (!SK[k]) o[k] = vars[k]; }); realIn(o); };
     var L = function (v) { return { value: v, liveness: 'live' }; }, ST = { value: null, liveness: 'stale' };
     var song = function (p0, left, t, a) { return L({ current: { type: 'song', title: t, artist: a, startedAtMs: p0 - 120000, endsAtMs: p0 + left * 1000 }, next: { type: 'jingle', title: 'NAR ident — Made in Ayrshire' } }); };
-    var base = { 'xp:myriad.break': L({ state: 'clear', adverts: 0 }), 'xp:feed.roads': L('ok'), 'xp:feed.rail': L('normal'), 'xp:feed.ferries': L('ok'), 'xp:feed.warnings': L('none'), 'xp:feed.storm': L('ok'), 'xp:storm.state': L('ok'), 'xp:storm.band': L(''), 'xp:storm.status': L('All clear'), 'xp:weather.warnings.state': L('none') };
+    var base = { 'xp:myriad.break': L({ state: 'clear', adverts: 0 }), 'xp:feed.roads': L('ok'), 'xp:feed.rail': L('normal'), 'xp:feed.ferries': L('ok'), 'xp:feed.warnings': L('none'), 'xp:feed.storm': L('ok'), 'xp:storm.state': L('ok'), 'xp:storm.band': L(''), 'xp:storm.status': L('All clear'), 'xp:weather.warnings.state': L('none'), 'xp:feed.flood': L('watch'), 'xp:flood.join': L(false), 'xp:flood.jump': L(false), 'xp:flood.jump_reason': L('') };
     var P = SCREEN === 'presenter' ? [
       [6000, 10, function (p0) { return { 'xp:myriad.nowplaying': song(p0, 180, 'Caledonia', 'Dougie MacLean') }; }],
       [8000, 10, function (p0) { return { 'xp:myriad.nowplaying': song(p0, 52, 'Moonlight Shadow', 'Mike Oldfield') }; }],
@@ -248,7 +267,9 @@
       [26000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }) }; }],
       [9000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }), 'xp:storm.state': L('watch'), 'xp:storm.band': L('amber'), 'xp:storm.status': L('Watch') }; }],
       [12000, null, function () { return { 'xp:myriad.nowplaying': ST }; }],
-      [9000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }) }; }]
+      [9000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }) }; }],
+      [24000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }), 'xp:flood.join': L(true) }; }],
+      [16000, null, function () { return { 'xp:myriad.nowplaying': L({ current: null }), 'xp:flood.join': L(true), 'xp:flood.jump': L(true), 'xp:flood.jump_reason': L('Flood Warning: Ayr to Troon (SAMPLE)') }; }]
     ];
     var pi = 0, pStart = Date.now();
     var simTick = function () {
