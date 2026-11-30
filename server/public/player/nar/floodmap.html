@@ -26,6 +26,9 @@
   .fwa.sev { fill: rgba(237,27,47,.85); stroke: #fff; }
   .town circle { fill: rgba(255,255,255,.75); } .town text { fill: rgba(255,255,255,.72); font: 600 19px var(--body); paint-order: stroke; stroke: #0b0a24; stroke-width: 4px; }
   .town.big text { font-size: 22px; fill: #fff; font-weight: 700; }
+  .fwr { fill: rgba(237,27,47,.38); stroke: #ff4d5e; stroke-width: 3.2; }
+  .fwr.sev { fill: rgba(237,27,47,.7); stroke: #fff; }
+  .wlab rect { fill: #ed1b2f; }
   .wlab text { fill: #fff; font: 800 18px var(--body); paint-order: stroke; stroke: #5a0d16; stroke-width: 5px; }
   .gau circle { stroke: #fff; stroke-width: 2.5; } .gau text { fill: #fff; font: 700 17px var(--body); paint-order: stroke; stroke: #0b0a24; stroke-width: 4px; }
   .gau.normal circle { fill: #7AC4D3; } .gau.high circle { fill: #FAA61A; } .gau.near-top circle { fill: #F15A22; } .gau.above circle { fill: #ED1B2F; } .gau.unknown circle { fill: #6c7180; }
@@ -61,7 +64,7 @@
 <div class="hd"><img src="logo/nar-long-white.svg" alt="Now Ayrshire Radio"><div class="vr"></div>
   <div><h1>Flood Impact Map</h1><div class="sub">SEPA areas · rivers · roads · cameras</div></div></div>
 <div class="mapw"><svg id="map" viewBox="0 0 780 855" aria-hidden="true">
-  <g id="gFaa"></g><g id="gFwa"></g><g id="gTown"></g><g id="gWlab"></g><g id="gRd"></g><g id="gCam"></g><g id="gGau"></g></svg>
+  <g id="gFaa"></g><g id="gFwa"></g><g id="gTown"></g><g id="gWlab"></g><g id="gRd"></g><g id="gCam"></g><g id="gGau"></g><g id="gWtop"></g></svg>
   <div class="chip"><span class="tag pg aqua" id="lv">Waiting</span><span class="upd" id="up"></span></div>
   <div class="legend">
     <span><i style="background:rgba(237,27,47,.75)"></i>Flood warning area</span><span><i style="border:3px solid #FAA61A"></i>Flood alert area</span>
@@ -126,6 +129,23 @@
     el('up').textContent = F.at ? 'Updated ' + F.t(F.at) : '';
     var active = {}; (s ? s.items : []).forEach(function (i) { active[norm(i.area)] = i.level; });
     FAA.forEach(function (a) { if (a.ayr) a.el.setAttribute('class', 'faa ayr ' + (active[norm(a.name)] || (lvl && lvl !== 'none' && lvl !== 'alert' ? 'alert' : ''))); });
+    // SEPA Flood Warning areas (30 Nov 2026): local areas are only a few px at this scale and their full names are long
+    // ("Queen's Drive, New Mill Road and Samson Avenue"), so an active one also gets a ring + short label on top, placed
+    // before roads/gauges so a warning always wins the label space.
+    var wt = el('gWtop'); wt.textContent = ''; el('gWlab').textContent = '';
+    FWA.forEach(function (w) {
+      var l = active[norm(w.name)], on = l === 'warning' || l === 'severe';
+      w.el.setAttribute('class', 'fwa' + (on ? ' on' : '') + (l === 'severe' ? ' sev' : ''));
+      if (!on) return;
+      var p = P(w.c[0], w.c[1]), g = mk('g', { 'class': 'wlab' }, wt);
+      mk('circle', { 'class': 'fwr' + (l === 'severe' ? ' sev' : ''), cx: p[0], cy: p[1], r: 15 }, g);
+      var short = w.name.split(',')[0].trim(); if (short.length > 24) short = short.slice(0, 23) + '\u2026';
+      var bw = short.length * 10.5 + 14, b = place(p[0], p[1], bw, 28);
+      if (b) { var lx = Math.max(b[0], Math.min(p[0], b[0] + bw)), ly = Math.max(b[1], Math.min(p[1], b[1] + 28));
+        mk('line', { x1: p[0], y1: p[1], x2: lx, y2: ly, stroke: '#ff4d5e', 'stroke-width': 2.4 }, g);
+        mk('rect', { x: b[0], y: b[1], width: bw, height: 28, rx: 2 }, g);
+        var t = mk('text', { x: b[0] + 7, y: b[1] + 20 }, g); t.textContent = short; }
+    });
     // roads
     var gr = el('gRd'); gr.textContent = '';
     (ev && ev.roads ? ev.roads.items : []).forEach(function (r) {
@@ -135,13 +155,6 @@
       if (b) { var lx = Math.max(b[0], Math.min(p[0], b[0] + w)) - p[0], ly = Math.max(b[1], Math.min(p[1], b[1] + 28)) - p[1];
         mk('line', { x1: 0, y1: 0, x2: lx, y2: ly, stroke: 'rgba(255,255,255,.7)', 'stroke-width': 2 }, g).parentNode.insertBefore(g.lastChild, g.firstChild);
         mk('rect', { 'class': 'b', x: b[0] - p[0], y: b[1] - p[1], width: w, height: 28 }, g); var t = mk('text', { x: b[0] - p[0] + 7, y: b[1] - p[1] + 20 }, g); t.textContent = lbl; }
-    });
-    var wl = el('gWlab'); wl.textContent = '';
-    FWA.forEach(function (w) {
-      var l = active[norm(w.name)], on = l === 'warning' || l === 'severe';
-      w.el.setAttribute('class', 'fwa' + (on ? ' on' : '') + (l === 'severe' ? ' sev' : ''));
-      if (on) { var p = P(w.c[0], w.c[1]), b = place(p[0], p[1], w.name.length * 10.5 + 8, 24);
-        if (b) { var g = mk('g', { 'class': 'wlab' }, wl), t = mk('text', { x: b[0] + 4, y: b[1] + 18 }, g); t.textContent = w.name; } }
     });
     // gauges
     var gg = el('gGau'); gg.textContent = '';
