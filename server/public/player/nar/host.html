@@ -162,12 +162,16 @@
     return { scene: c['default'], reason: 'default' };
   }
   function infoAlert() {
-    var band = lv('xp:storm.band'), st = lv('xp:storm.state'), ws = lv('xp:weather.warnings.state');
-    if (isLive('xp:feed.storm') && (st === 'watch' || band === 'amber' || band === 'red')) return { scene: 'storm', reason: 'storm ' + (band || st) };
-    if (isLive('xp:feed.warnings') && (ws === 'amber' || ws === 'red')) return { scene: 'storm', reason: ws + ' Met Office warning' };
+    var band = lv('xp:storm.band'), st = lv('xp:storm.state'), ws = lv('xp:weather.warnings.state'), sa = null;
+    if (isLive('xp:feed.storm') && (st === 'watch' || band === 'amber' || band === 'red')) sa = { scene: 'storm', reason: 'storm ' + (band || st) };
+    else if (isLive('xp:feed.warnings') && (ws === 'amber' || ws === 'red')) sa = { scene: 'storm', reason: ws + ' Met Office warning' };
     // flood (30 Nov 2026): Crosspoint flood layer says jump (Ayrshire Flood Warning / Severe, or a gauge near the top of its
     // usual range) → Flood Watch, alternating with the Flood Impact Map every floodAltS. Live data only.
-    var fj = floodJump(); if (fj) return { scene: floodPair(), reason: 'flood: ' + fj };
+    var fj = floodJump();
+    // storm + flood both active (Ewan, 30 Nov 2026 11:21 GMT): cycle Storm Watch → Flood Watch → Impact Map, floodAltS each
+    if (sa && fj) { var cyc = stormFloodCycle(); return { scene: cyc, reason: (cyc === 'storm' ? sa.reason : 'flood: ' + fj) + ' (storm + flood cycle)' }; }
+    if (sa) return sa;
+    if (fj) return { scene: floodPair(), reason: 'flood: ' + fj };
     var stale = S().staleKeys.filter(function (k) { var v = x(k); return v ? v.liveness !== 'live' : Date.now() - t0 > 60000; });
     if (stale.length) return { scene: 'status', reason: 'stale: ' + stale.map(function (k) { return k.replace(/^xp:(feed\.)?/, ''); }).join(', ') };
     return null;
@@ -182,6 +186,10 @@
   function floodPair() {
     var sc = S().scenes; if (!sc.floodmap) return 'flood';
     var alt = (S().floodAltS || 40) * 1000 * K; return Math.floor(Date.now() / alt) % 2 ? 'floodmap' : 'flood';
+  }
+  function stormFloodCycle() {
+    var seq = S().scenes.floodmap ? ['storm', 'flood', 'floodmap'] : ['storm', 'flood'];
+    var alt = (S().floodAltS || 40) * 1000 * K; return seq[Math.floor(Date.now() / alt) % seq.length];
   }
   // rotation entries may carry a condition: [scene, seconds, "flood.join"] = only while the flood layer says join
   function rotOk(e) { return !e[2] || (e[2] === 'flood.join' && floodJoin()); }
