@@ -12,10 +12,14 @@ export const XP_ID = /^xp:[a-zA-Z0-9:_\-.]{1,80}$/;
 export function createXpVarsBridge() {
   const store = {};
   const listeners = new Set();
+  let socketFed = false;
   return {
     // Merge a {id: value} map (snapshot or a single update); returns the xp:* subset that changed.
-    publish(vars) {
+    // src 'poll' = the read-only fallback below; anything else = the registered screen's socket.
+    publish(vars, src) {
       if (!vars || typeof vars !== 'object') return {};
+      if (src !== 'poll') socketFed = true;
+      else if (socketFed) return {};
       const changed = {};
       for (const [id, value] of Object.entries(vars)) {
         if (!XP_ID.test(id)) continue;
@@ -25,6 +29,7 @@ export function createXpVarsBridge() {
       return changed;
     },
     snapshot() { return { ...store }; },
+    socketFed() { return socketFed; },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 }
@@ -46,3 +51,25 @@ export function postVars(win, vars, origin) {
 
 // One bridge per screen window.
 export const xpVars = createXpVarsBridge();
+
+// Fallback (10 Oct 2026): the layout editor, previews (?preview=1, which never register a screen and so never get a
+// variable_snapshot) had no xp:* values at all — empty travel tiles, SERVER clock badge. While anything that needs xp:*
+// is mounted and no screen socket has fed the store, poll the public read-only GET /api/xp-vars every 5 s and publish
+// only changed values. Stops for good once a socket feeds the store.
+let xpUsers = 0, xpTimer = null;
+const xpLast = {};
+function xpTick() {
+  if (xpVars.socketFed() || typeof fetch !== 'function') return;
+  fetch('/api/xp-vars', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || !j.variables || xpVars.socketFed()) return;
+    const ch = {};
+    for (const [id, v] of Object.entries(j.variables)) { const k = JSON.stringify(v); if (xpLast[id] !== k) { xpLast[id] = k; ch[id] = v; } }
+    if (Object.keys(ch).length) xpVars.publish(ch, 'poll');
+  }).catch(() => {});
+}
+export function ensureXpFallback() {
+  xpUsers++;
+  if (!xpTimer && typeof window !== 'undefined') { xpTimer = setInterval(xpTick, 5000); setTimeout(xpTick, 1500); }
+  let done = false;
+  return () => { if (done) return; done = true; if (--xpUsers <= 0) { xpUsers = 0; clearInterval(xpTimer); xpTimer = null; } };
+}
