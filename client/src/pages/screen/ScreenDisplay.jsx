@@ -12,6 +12,8 @@ import GoalGraphic, { GoalAudio } from '../../components/GoalGraphic';
 import { LookBackdrop } from '../../components/LookBackdrop';
 import { duck, unduck, onDuck, rampVolume, autoPlay, installUnlockListener } from '../../lib/audioBus';
 import { xpVars } from '../../lib/xpVarsBridge.js';
+import { dimKeyFor } from '../../lib/screenDim.js';
+import ScreenDimLayer from '../../components/ScreenDimLayer.jsx';
 
 // A one-shot video/audio sting played over the screen. Ducks the bed on play,
 // restores + removes itself when the media ends. `audioOutput` gates sound:
@@ -598,6 +600,7 @@ export default function ScreenDisplay() {
   const [transitionDurationMs, setTransitionDurationMs] = useState(600);
   const [disconnectBehavior, setDisconnectBehavior] = useState('message'); // 'message' | 'black' | 'freeze'
   const [screenDimensions, setScreenDimensions] = useState(null); // {width, height}
+  const [dimKey, setDimKey] = useState(null); // 'mainwall' | 'middle': follows xp:screens.dim.<key> (Crosspoint screen dimming); null = no dimming here
 
   // Allow audio to start after the first user gesture on browsers/kiosks that
   // block autoplay-with-sound. Locked-down kiosks should also launch Chromium
@@ -747,6 +750,7 @@ export default function ScreenDisplay() {
         if (cfg.fitToScreen) setFitToScreen(true);
         if (cfg.screenType === 'led' || cfg.screenType === 'video_wall') setDisconnectBehavior(prev => prev === 'message' ? 'black' : prev);
       }
+      setDimKey(dimKeyFor(screen));
       // Store configured dimensions
       if (screen.width && screen.height) {
         setScreenDimensions({ width: screen.width, height: screen.height });
@@ -1337,6 +1341,7 @@ export default function ScreenDisplay() {
       )}
 
       {/* Disconnection handling — behavior-dependent */}
+      <ScreenDimLayer dimKey={dimKey} />
       {!connected && disconnectBehavior === 'black' && (
         <div className="fixed inset-0 bg-black z-50">
           {/* Subtle reconnect indicator — tiny dot in corner */}
